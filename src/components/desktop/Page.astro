@@ -7,6 +7,8 @@
  * the desktop.
  */
 
+import WindowControls from './WindowControls.astro';
+
 interface Props {
 	title: string;
 	/** Dark body, for the terminal-style pages. */
@@ -19,18 +21,13 @@ interface Props {
 
 const { title, dark = false, closeHref = '/', heading = true } = Astro.props;
 const Title = heading ? 'h1' : 'span';
-const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, back to ${closeHref.replace(/^\//, '')}`;
 ---
 
 <main class="page" data-page>
-	<article class:list={['doc', { dark }]} data-win aria-labelledby={heading ? 'page-title' : undefined}>
+	<article id="page-window" class:list={['doc', { dark }]} data-win data-window-title={title} tabindex="-1" aria-labelledby={heading ? 'page-title' : undefined}>
 		<div class="bar pixel" data-drag>
-			<a class="box" href={closeHref} aria-label={closeLabel}></a>
+			<WindowControls title={title} closeHref={closeHref} />
 			<Title id={heading ? 'page-title' : undefined} class="title">{title}</Title>
-			<span class="box-group">
-				<button type="button" class="box box--collapse" data-collapse aria-label={`Roll up ${title}`} aria-pressed="false"></button>
-				<button type="button" class="box box--zoom" data-zoom aria-label={`Zoom ${title}`} aria-pressed="false"></button>
-			</span>
 		</div>
 		<div class="body">
 			<slot />
@@ -106,8 +103,8 @@ const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, ba
 		z-index: 2;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 1px 6px 2px;
+		gap: 6px;
+		padding: 3px 8px 3px 3px;
 		background: var(--ink);
 		color: var(--paper);
 		cursor: grab;
@@ -119,10 +116,6 @@ const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, ba
 		cursor: grabbing;
 	}
 
-	.doc:global(.shaded) .body {
-		display: none;
-	}
-
 	.title {
 		margin: 0;
 		font: inherit;
@@ -131,13 +124,21 @@ const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, ba
 		text-overflow: ellipsis;
 	}
 
-	/* zoomed: the reading window goes full width, the rail moves underneath */
 	.doc:global(.expanded) {
+		position: fixed;
+		inset: 42px 16px 16px;
+		width: auto;
 		max-width: none;
+		translate: none;
+		display: flex;
+		flex-direction: column;
 	}
 
-	.page:global(.zoomed) {
-		grid-template-columns: minmax(0, 1fr);
+	.doc:global(.expanded) .bar { position: static; flex: none; }
+	.doc:global(.expanded) .body {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
 	}
 
 	.dark .body {
@@ -146,6 +147,7 @@ const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, ba
 	}
 
 	@media (max-width: 900px) {
+		.doc:global(.expanded) { inset: 38px 8px 8px; }
 		.bar {
 			cursor: auto;
 		}
@@ -160,14 +162,12 @@ const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, ba
 
 <script>
 	import { onPage } from '../../lib/desktop/lifecycle';
-	import { windows, ZOOMED } from '../../lib/desktop/windows';
+	import { windows } from '../../lib/desktop/windows';
 
 	onPage(() => {
 		const page = document.querySelector<HTMLElement>('[data-page]');
 		if (!page) return;
 		// no random nudge and no icon column here: the reading window stays put until moved
 		windows(page, { jitter: false, reserveRight: 0 });
-		// a zoomed reading window takes the full width; the rail moves underneath
-		page.querySelector('.doc')!.addEventListener(ZOOMED, (e) => page.classList.toggle('zoomed', (e as CustomEvent<boolean>).detail));
 	});
 </script>

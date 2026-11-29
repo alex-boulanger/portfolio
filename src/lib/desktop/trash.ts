@@ -2,7 +2,7 @@
 // here. "put back" reopens one; "empty" forgets them (a reload brings them back).
 
 import { pageSignal } from './lifecycle';
-import { CLOSED, DROP, openWindow } from './windows';
+import { CLOSED, DROP, OPENED, RESET, openWindow } from './windows';
 
 export const trash = (icon: HTMLElement, win: HTMLElement) => {
 	const list = win.querySelector<HTMLElement>('[data-trash-list]')!;
@@ -37,6 +37,8 @@ export const trash = (icon: HTMLElement, win: HTMLElement) => {
 
 	const add = (w: HTMLElement) => {
 		if (w === win) return;
+		w.dataset.windowState = 'closed';
+		w.dataset.active = 'false';
 		w.hidden = true;
 		if (!items.includes(w)) items.push(w);
 		render();
@@ -45,6 +47,11 @@ export const trash = (icon: HTMLElement, win: HTMLElement) => {
 	icon.addEventListener(DROP, (e) => add((e as CustomEvent<HTMLElement>).detail));
 	icon.addEventListener('click', render);
 	addEventListener(CLOSED, (e) => add((e as CustomEvent<HTMLElement>).detail), { signal: pageSignal() });
+	addEventListener(OPENED, render, { signal: pageSignal() });
+	addEventListener(RESET, () => {
+		items = [];
+		render();
+	}, { signal: pageSignal() });
 	empty.addEventListener('click', () => {
 		items = [];
 		render();

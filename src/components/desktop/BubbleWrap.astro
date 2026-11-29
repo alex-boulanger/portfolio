@@ -2,6 +2,7 @@
 import Window from './Window.astro';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
@@ -9,7 +10,7 @@ interface Props {
 const COUNT = 7 * 5;
 ---
 
-<Window id="bubble-wrap" title="bubble wrap" x={Astro.props.x} y={Astro.props.y}>
+<Window closed={Astro.props.closed} id="bubble-wrap" title="bubble wrap" x={Astro.props.x} y={Astro.props.y}>
 	<div class="wrap">
 		<div class="sheet" data-sheet>
 			{Array.from({ length: COUNT }, (_, i) => <button type="button" class="bubble" aria-pressed="false" aria-label={`bubble ${i + 1}`} />)}

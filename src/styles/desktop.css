@@ -110,6 +110,7 @@
 *::before,
 *::after {
 	box-sizing: border-box;
+	overscroll-behavior: none;
 }
 
 html,
@@ -184,46 +185,43 @@ img {
 	box-shadow: none;
 }
 
-/* ---------- title bar boxes, classic Mac style ----------
-   close on the left; collapse (roll up) and zoom on the right */
-.box {
+/* Shared title-bar controls: visible symbols, generous click targets. */
+.window-controls {
+	display: flex;
 	flex: none;
-	position: relative;
-	width: 11px;
-	height: 11px;
+	gap: 0;
+}
+.window-control {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
 	padding: 0;
-	border: 1px solid var(--paper);
-	background: var(--ink);
+	border: 0;
+	background: transparent;
 	color: var(--paper);
 	cursor: pointer;
 }
-.box:hover,
-.box:focus-visible {
-	background: var(--paper);
-	color: var(--ink);
-	outline: none;
-}
-.box--collapse::after {
-	content: '';
-	position: absolute;
-	left: 1px;
-	right: 1px;
-	top: 3px;
-	height: 3px;
-	border-block: 1px solid currentColor;
-}
-.box--zoom::after {
-	content: '';
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 5px;
-	height: 5px;
+.window-control span {
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
 	border: 1px solid currentColor;
-	border-width: 0 1px 1px 0;
+	border-radius: 50%;
+	font: 16px/1 Arial, sans-serif;
 }
-.box-group {
-	display: flex;
-	gap: 4px;
-	margin-left: auto;
+.window-control:hover { background: var(--paper); color: var(--ink); }
+.window-control:focus-visible { outline: 2px solid var(--c1); outline-offset: -3px; }
+.window-control--close:hover span { background: var(--c3); }
+.window-control--minimize:hover span { background: var(--c1); }
+.window-control--zoom:hover span { background: var(--c2); }
+.window-control[aria-pressed='true'] span { background: var(--paper); color: var(--ink); }
+[data-win][data-active='true'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink), 5px 5px 0 3px color-mix(in srgb, var(--ink) 20%, transparent); }
+[data-win]:focus { outline: none; }
+[data-win]:focus-visible { outline: 2px solid var(--c3); outline-offset: 5px; }
+[data-drag] { flex-shrink: 0; }
+@media (pointer: coarse), (max-width: 900px) {
+	.window-control { width: 44px; height: 44px; }
 }

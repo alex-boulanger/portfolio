@@ -1,14 +1,13 @@
 ---
 /*
  * The home page: a desktop. The name printed across the bottom of the
- * wallpaper (from the layout), a pile of small apps, a projects folder and a
+ * wallpaper (from the layout), a few open windows and a
  * trash. On phones the windows stack.
  */
 import { getCollection, getEntry } from 'astro:content';
 import BubbleWrap from './BubbleWrap.astro';
 import Bryce from './Bryce.astro';
 import Defrag from './Defrag.astro';
-import Folder from './Folder.astro';
 import Minesweeper from './Minesweeper.astro';
 import Notepad from './Notepad.astro';
 import Paint from './Paint.astro';
@@ -31,7 +30,6 @@ const modulartype = projects.find((p) => p.id === 'modulartype');
 
 const icons = [
 	...links.map((l) => ({ ...l, kind: 'link', opens: undefined })),
-	{ label: 'projects', href: '/personal-projects', kind: 'folder', opens: 'projects' },
 	{ label: 'writing', href: '/writing', kind: 'folder', opens: 'writing' },
 ];
 ---
@@ -55,7 +53,9 @@ const icons = [
 		}
 	</ul>
 
-	<Window id="writing" title="writing" x={58} y={40} width={360} zoomable>
+	<Notepad x={4} y={8} text={aboutText} />
+
+	<Window id="writing" title="writing" x={43} y={45} width={360} zoomable>
 		<div class="terminal pixel" data-terminal>
 			<p><span class="prompt">$</span> <span data-typed="ls ~/writing"></span></p>
 			<ol>
@@ -74,22 +74,13 @@ const icons = [
 		</div>
 	</Window>
 
-	<Notepad x={2} y={5} text={aboutText} />
-	<Minesweeper x={33} y={7} />
-	{modulartype && <TypeApp x={50} y={4} href={modulartype.data.href} />}
-	<ScratchCard x={40} y={32} />
-	<BubbleWrap x={14} y={60} />
-	<Defrag x={24} y={50} />
-	<Paint x={70} y={5} />
+	<Minesweeper x={67} y={12} closed />
+	{modulartype && <TypeApp closed x={65} y={12} href={modulartype.data.href} />}
+	<ScratchCard x={50} y={30} closed />
+	<BubbleWrap x={15} y={45} closed />
+	<Defrag x={28} y={40} closed />
+	<Paint x={67} y={8} />
 	<Bryce x={66} y={57} />
-
-	<Folder
-		id="projects"
-		title="projects"
-		x={36}
-		y={28}
-		items={projects.map((p) => ({ label: p.data.title.toLowerCase(), href: p.data.href }))}
-	/>
 
 	<Trash />
 </main>
@@ -241,6 +232,11 @@ const icons = [
 		}
 	}
 
+	@media (min-width: 901px) and (max-width: 1200px) {
+		.screen > :global(#about:not(.expanded)) { width: 40%; }
+		.screen > :global(#writing:not(.expanded)) { left: 47%; width: 36%; }
+	}
+
 	/* ---------- phones: the pile becomes a stack ---------- */
 	@media (max-width: 900px) {
 		.screen {
@@ -272,14 +268,6 @@ const icons = [
 			top: auto;
 			right: auto;
 			grid-template-columns: repeat(3, 1fr);
-		}
-
-		.screen > :global(.window:nth-of-type(odd)) {
-			margin-right: 22px;
-		}
-
-		.screen > :global(.window:nth-of-type(even)) {
-			margin-left: 22px;
 		}
 	}
 
@@ -313,7 +301,7 @@ const icons = [
 	onPage(() => {
 		const screen = document.querySelector<HTMLElement>('[data-screen]');
 		if (!screen) return;
-		windows(screen);
+		windows(screen, { jitter: false });
 		negativeName(screen, screen.querySelector('[data-negative]')!);
 		terminal(screen.querySelector('[data-terminal]')!);
 	});

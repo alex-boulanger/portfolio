@@ -1,15 +1,18 @@
-// The window manager. Windows drag by their title bar, raise on click, roll
-// up on title-bar double-click, close with the box, and reopen from anything
+// The window manager. Windows drag by their title bar, raise on click, zoom
+// on title-bar double-click, and reopen from the Apps menu or anything
 // marked `data-opens="<id>"` (desktop icons) with classic zoom rects.
 // Dropping a window on a `[data-drop]` element fires `desktop:drop` on it
 // with the window as `detail` (the trash).
 // Dragging on empty wallpaper draws a selection rectangle over the icons.
 
 import { reducedMotion } from './loop';
+import { pageSignal } from './lifecycle';
 
 export const DROP = 'desktop:drop';
-/** Fired on window when a window is closed with its close box; `detail` is the window. */
+/** Global lifecycle events; close/open carry the window as `detail`. */
 export const CLOSED = 'desktop:closed';
+export const OPENED = 'desktop:opened';
+export const RESET = 'desktop:reset';
 /** Fired on a window after its zoom box toggled it (apps re-layout). */
 export const ZOOMED = 'desktop:zoom';
 
@@ -20,11 +23,16 @@ let screen: HTMLElement;
 // a slightly different pile each visit; content pages do neither
 let reserveRight = 100;
 let jitter = true;
+let syncAppMenu = () => {};
 
 type Offset = { x: number; y: number };
 const offsets = new WeakMap<HTMLElement, Offset>();
 
-const raise = (win: HTMLElement) => (win.style.zIndex = String(++top));
+const raise = (win: HTMLElement) => {
+	screen.querySelectorAll<HTMLElement>('[data-win]').forEach((w) => w.dataset.active = String(w === win));
+	win.style.zIndex = String(++top + (win.classList.contains('expanded') ? 6000 : 0));
+	syncAppMenu();
+};
 
 const place = (win: HTMLElement, o: Offset) => {
 	win.style.setProperty('--dx', `${o.x}px`);
@@ -33,14 +41,15 @@ const place = (win: HTMLElement, o: Offset) => {
 
 /** Nudges a window back inside the screen so nothing opens out of reach. */
 const keepInside = (win: HTMLElement) => {
-	if (stacked.matches) return;
+	if (stacked.matches || win.hidden || win.classList.contains('expanded')) return;
 	const o = offsets.get(win)!;
 	const b = screen.getBoundingClientRect();
 	const r = win.getBoundingClientRect();
 	const m = 8;
 	let dx = 0, dy = 0;
 	if (r.right > b.right - reserveRight) dx = b.right - reserveRight - r.right;
-	if (r.bottom > b.bottom - m) dy = b.bottom - m - r.bottom;
+	const bottom = screen.matches('[data-screen]') ? Math.min(b.bottom, innerHeight) - 16 : b.bottom - m;
+	if (r.bottom > bottom) dy = bottom - r.bottom;
 	if (r.left + dx < b.left + m) dx = b.left + m - r.left;
 	if (r.top + dy < b.top + m) dy = b.top + m - r.top;
 	o.x += dx;
@@ -69,12 +78,13 @@ const zoom = (from: DOMRect, to: DOMRect) => {
 export const openWindow = (win: HTMLElement, opener?: Element) => {
 	const wasClosed = win.hidden;
 	win.hidden = false;
-	toggleShade(win, false);
+	win.dataset.windowState = 'open';
 	raise(win);
-	if (!wasClosed) return;
+	dispatchEvent(new CustomEvent(OPENED, { detail: win }));
 	keepInside(win);
-	if (stacked.matches) win.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-	else if (opener) zoom(opener.getBoundingClientRect(), win.getBoundingClientRect());
+	win.focus({ preventScroll: true });
+	if (stacked.matches && !win.classList.contains('expanded')) win.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+	else if (wasClosed && opener) zoom(opener.getBoundingClientRect(), win.getBoundingClientRect());
 };
 
 /** Puts a window back on its own spot (an app changing size, say). */
@@ -88,20 +98,32 @@ export const resetOffset = (win: HTMLElement) => {
 const press = (win: HTMLElement, selector: string, on: boolean) =>
 	win.querySelector(`:scope > [data-drag] ${selector}`)?.setAttribute('aria-pressed', String(on));
 
-/** Rolls a window up to its title bar, or back down. */
-export const toggleShade = (win: HTMLElement, on = !win.classList.contains('shaded')) => {
-	win.classList.toggle('shaded', on);
-	press(win, '[data-collapse]', on);
-};
-
-/** Toggles a window between its own size and zoomed; each opens on its own spot. */
+/** CSS ignores the saved drag offset while maximized, preserving it for restore. */
 export const toggleZoom = (win: HTMLElement, on = !win.classList.contains('expanded')) => {
 	win.classList.toggle('expanded', on);
-	if (on) toggleShade(win, false);
 	press(win, '[data-zoom]', on);
-	resetOffset(win);
+	const button = win.querySelector<HTMLElement>(':scope > [data-drag] [data-zoom]');
+	if (button) {
+		const label = `${on ? 'Restore' : 'Maximize'} ${win.dataset.windowTitle}`;
+		button.setAttribute('aria-label', label);
+		button.title = label;
+		button.querySelector('span')!.textContent = on ? '↙' : '↗';
+	}
+	if (!on) keepInside(win);
 	raise(win);
 	win.dispatchEvent(new CustomEvent(ZOOMED, { detail: on }));
+};
+
+const hideWindow = (win: HTMLElement, state: 'closed' | 'minimized') => {
+	if (state === 'closed' && win.classList.contains('expanded')) toggleZoom(win, false);
+	win.dataset.windowState = state;
+	win.dataset.active = 'false';
+	win.hidden = true;
+	syncAppMenu();
+	document.querySelector<HTMLElement>('[data-app-menu] summary')?.focus({ preventScroll: true });
+	const status = document.querySelector('[data-window-status]');
+	if (status) status.textContent = `${win.dataset.windowTitle} ${state}. Reopen from the Apps menu.`;
+	if (state === 'closed') dispatchEvent(new CustomEvent(CLOSED, { detail: win }));
 };
 
 /** Every open window except `exclude`, for apps that pick one. */
@@ -135,12 +157,9 @@ const setup = (win: HTMLElement, i: number) => {
 	}
 
 	win.addEventListener('pointerdown', () => raise(win));
-	win.querySelector('[data-close]')?.addEventListener('click', () => {
-		if (win.classList.contains('expanded')) toggleZoom(win, false);
-		win.hidden = true;
-		dispatchEvent(new CustomEvent(CLOSED, { detail: win }));
-	});
-	win.querySelector(':scope > [data-drag] [data-collapse]')?.addEventListener('click', () => toggleShade(win));
+	win.addEventListener('focusin', () => raise(win));
+	win.querySelector('[data-close]')?.addEventListener('click', () => hideWindow(win, 'closed'));
+	win.querySelector(':scope > [data-drag] [data-minimize]')?.addEventListener('click', () => hideWindow(win, 'minimized'));
 	win.querySelector(':scope > [data-drag] [data-zoom]')?.addEventListener('click', () => toggleZoom(win));
 
 	const bar = win.querySelector<HTMLElement>('[data-drag]')!;
@@ -154,7 +173,7 @@ const setup = (win: HTMLElement, i: number) => {
 	};
 
 	bar.addEventListener('pointerdown', (e) => {
-		if (stacked.matches || e.button !== 0 || (e.target as Element).closest('button, a')) return;
+		if (stacked.matches || win.classList.contains('expanded') || e.button !== 0 || (e.target as Element).closest('button, a')) return;
 		e.preventDefault();
 		bar.setPointerCapture(e.pointerId);
 		win.classList.add('dragging');
@@ -182,11 +201,12 @@ const setup = (win: HTMLElement, i: number) => {
 			place(win, o);
 			into.dispatchEvent(new CustomEvent(DROP, { detail: win }));
 		}
+		keepInside(win);
 	};
 	bar.addEventListener('pointerup', drop);
 	bar.addEventListener('pointercancel', drop);
 	bar.addEventListener('dblclick', (e) => {
-		if (!(e.target as Element).closest('button, a')) toggleShade(win);
+		if (!(e.target as Element).closest('button, a') && win.querySelector('[data-zoom]')) toggleZoom(win);
 	});
 };
 
@@ -225,9 +245,82 @@ const marquee = () => {
 
 export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveRight?: number } = {}) => {
 	screen = root;
+	top = 10;
+	syncAppMenu = () => {};
 	jitter = options.jitter ?? true;
 	reserveRight = options.reserveRight ?? 100;
-	screen.querySelectorAll<HTMLElement>('[data-win]').forEach(setup);
+	const all = [...screen.querySelectorAll<HTMLElement>('[data-win]')];
+	const initiallyClosed = new Set(all.filter((win) => win.hidden));
+	all.forEach((win, i) => {
+		win.dataset.windowState = win.hidden ? 'closed' : 'open';
+		setup(win, i);
+	});
+
+	const menu = document.querySelector<HTMLElement>('[data-app-menu]');
+	const list = menu?.querySelector('[data-app-list]');
+	if (menu && list) {
+		list.replaceChildren(...all.map((win) => {
+			const li = document.createElement('li');
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.dataset.opens = win.id;
+			button.textContent = win.dataset.windowTitle ?? win.id;
+			button.setAttribute('aria-controls', win.id);
+			li.append(button);
+			return li;
+		}));
+		syncAppMenu = () => {
+			list.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
+				const win = all[i];
+				const state = win.hidden ? (win.dataset.windowState === 'minimized' ? 'minimized' : 'closed') : 'open';
+				button.dataset.state = state;
+				button.dataset.active = String(!win.hidden && win.dataset.active === 'true');
+				button.setAttribute('aria-expanded', String(!win.hidden));
+				const label = `${win.dataset.windowTitle}, ${state}. ${state === 'open' ? 'Focus' : 'Open'} window`;
+				button.setAttribute('aria-label', label);
+				button.title = label;
+			});
+		};
+		menu.hidden = false;
+		if (menu instanceof HTMLDetailsElement) menu.open = false;
+		syncAppMenu();
+		// Trash also changes visibility; observe it without coupling the two apps.
+		const observer = new MutationObserver(syncAppMenu);
+		all.forEach((win) => observer.observe(win, { attributes: true, attributeFilter: ['hidden'] }));
+		pageSignal().addEventListener('abort', () => observer.disconnect(), { once: true });
+	}
+
+	document.querySelector('[data-reset-desktop]')?.addEventListener('click', () => {
+		if (menu instanceof HTMLDetailsElement) menu.open = false;
+		all.forEach((win) => {
+			if (win.classList.contains('expanded')) toggleZoom(win, false);
+			resetOffset(win);
+			win.hidden = initiallyClosed.has(win);
+			win.dataset.windowState = win.hidden ? 'closed' : 'open';
+			win.dataset.active = 'false';
+			win.style.removeProperty('z-index');
+			keepInside(win);
+		});
+		syncAppMenu();
+		dispatchEvent(new Event(RESET));
+		const status = document.querySelector('[data-window-status]');
+		if (status) status.textContent = 'Desktop layout reset.';
+		menu?.querySelector<HTMLElement>('summary')?.focus();
+	}, { signal: pageSignal() });
+	addEventListener('resize', () => all.forEach(keepInside), { signal: pageSignal() });
+	document.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape') return;
+		if (menu instanceof HTMLDetailsElement && menu.open) {
+			menu.open = false;
+			menu.querySelector<HTMLElement>('summary')?.focus();
+			return;
+		}
+		const expanded = all.filter((w) => !w.hidden && w.classList.contains('expanded')).sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
+		if (expanded) {
+			toggleZoom(expanded, false);
+			expanded.querySelector<HTMLButtonElement>('[data-zoom]')?.focus({ preventScroll: true });
+		}
+	}, { signal: pageSignal() });
 
 	document.querySelectorAll<HTMLElement>('[data-opens]').forEach((opener) =>
 		opener.addEventListener('click', (e) => {
@@ -235,9 +328,14 @@ export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveR
 			// modifier-clicks on a link still open the page itself
 			if (!win || e.metaKey || e.ctrlKey || e.shiftKey) return;
 			e.preventDefault();
+			if (menu instanceof HTMLDetailsElement) menu.open = false;
 			openWindow(win, opener);
-		})
+		}, { signal: pageSignal() })
 	);
+
+	document.addEventListener('pointerdown', (event) => {
+		if (menu instanceof HTMLDetailsElement && !menu.contains(event.target as Node)) menu.open = false;
+	}, { signal: pageSignal() });
 
 	marquee();
 };

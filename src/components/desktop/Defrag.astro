@@ -2,12 +2,13 @@
 import Window from './Window.astro';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
 ---
 
-<Window id="defrag" title="defrag" x={Astro.props.x} y={Astro.props.y}>
+<Window closed={Astro.props.closed} id="defrag" title="defrag" x={Astro.props.x} y={Astro.props.y}>
 	<div class="defrag">
 		<canvas class="disk" data-disk aria-hidden="true"></canvas>
 		<p class="pixel" data-defrag-status role="status">defragmenting… 0%</p>

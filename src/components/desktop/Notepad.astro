@@ -30,6 +30,15 @@ const { x, y, text } = Astro.props;
 		display: grid;
 	}
 
+	:global(#about.expanded) .note-wrap {
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+
+	:global(#about.expanded) .note {
+		min-height: 0;
+		height: 100%;
+	}
+
 	.note {
 		display: block;
 		width: 100%;

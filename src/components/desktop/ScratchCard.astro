@@ -2,12 +2,13 @@
 import Window from './Window.astro';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
 ---
 
-<Window id="scratch-card" title="scratch card" x={Astro.props.x} y={Astro.props.y} width={240}>
+<Window closed={Astro.props.closed} id="scratch-card" title="scratch card" x={Astro.props.x} y={Astro.props.y} width={240}>
 	<div class="card" data-card>
 		<div class="ticket">
 			<p class="prize" data-prize aria-live="polite"></p>

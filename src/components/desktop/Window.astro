@@ -1,11 +1,11 @@
 ---
 /*
  * A desktop window. Positioned in % of the screen on desktop, stacked on
- * phones. The title bar is the drag handle, with a close box on the left and
- * collapse (and, for `zoomable` windows, zoom) boxes on the right. Anything
+ * phones. The title bar is the drag handle, with window controls on the left. Anything
  * with `data-opens={id}` reopens it.
  */
 import type { HTMLAttributes } from 'astro/types';
+import WindowControls from './WindowControls.astro';
 
 interface Props extends HTMLAttributes<'section'> {
 	id: string;
@@ -22,14 +22,10 @@ const { id, title, x, y, width, closed = false, zoomable = false, class: classNa
 const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Boolean).join('; ');
 ---
 
-<section id={id} class:list={['window', className]} style={style} data-win hidden={closed} aria-labelledby={`${id}-title`} {...rest}>
+<section id={id} class:list={['window', className]} style={style} data-win data-window-title={title} hidden={closed} tabindex="-1" aria-labelledby={`${id}-title`} {...rest}>
 	<div class="bar pixel" data-drag>
-		<button type="button" class="box" data-close aria-label={`Close ${title}`}></button>
+		<WindowControls title={title} zoomable={zoomable} />
 		<h2 id={`${id}-title`}>{title}</h2>
-		<span class="box-group">
-			<button type="button" class="box box--collapse" data-collapse aria-label={`Roll up ${title}`} aria-pressed="false"></button>
-			{zoomable && <button type="button" class="box box--zoom" data-zoom aria-label={`Zoom ${title}`} aria-pressed="false" />}
-		</span>
 	</div>
 	<slot />
 </section>
@@ -40,6 +36,9 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 		left: var(--x);
 		top: var(--y);
 		width: var(--w, auto);
+		min-width: 240px;
+		max-width: calc(100% - 24px);
+		scroll-margin-block: 44px 20px;
 		z-index: 6;
 		background: var(--paper);
 		border: 1px solid var(--ink);
@@ -52,8 +51,8 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 	.bar {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 1px 6px 2px;
+		gap: 6px;
+		padding: 3px 8px 3px 3px;
 		background: var(--ink);
 		color: var(--paper);
 		cursor: grab;
@@ -74,16 +73,13 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 		cursor: grabbing;
 	}
 
-	.window:global(.shaded) > :not(.bar) {
-		display: none;
-	}
-
-	/* zoomed: the window takes over most of the desktop, and still drags */
+	/* Keep the menu accessible while the app fills the workspace. */
 	.window:global(.expanded) {
 		position: fixed;
-		inset: 46px 110px 24px 24px;
+		inset: 42px 16px 16px;
 		width: auto;
-		z-index: 6000 !important;
+		max-width: none;
+		translate: none;
 		display: flex;
 		flex-direction: column;
 	}
@@ -110,7 +106,7 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 
 	@media (max-width: 900px) {
 		.window:global(.expanded) {
-			inset: 34px 8px 8px;
+			inset: 38px 8px 8px;
 		}
 
 		.window {
@@ -118,6 +114,7 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 			left: auto;
 			top: auto;
 			width: auto;
+			max-width: 100%;
 			translate: none;
 		}
 

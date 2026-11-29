@@ -1,0 +1,20 @@
+---
+interface Props {
+	title: string;
+	closeHref?: string;
+	zoomable?: boolean;
+}
+
+const { title, closeHref, zoomable = true } = Astro.props;
+const closeLabel = closeHref ? `Close ${title}, back to ${closeHref === '/' ? 'desktop' : closeHref.replace(/^\//, '')}` : `Close ${title}`;
+---
+
+<span class="window-controls">
+	{closeHref ? (
+		<a class="window-control window-control--close" href={closeHref} aria-label={closeLabel} title={closeLabel}><span aria-hidden="true">×</span></a>
+	) : (
+		<button type="button" class="window-control window-control--close" data-close aria-label={closeLabel} title={closeLabel}><span aria-hidden="true">×</span></button>
+	)}
+	<button type="button" class="window-control window-control--minimize" data-minimize aria-label={`Minimize ${title}`} title={`Minimize ${title}`}><span aria-hidden="true">−</span></button>
+	{zoomable && <button type="button" class="window-control window-control--zoom" data-zoom aria-label={`Maximize ${title}`} title={`Maximize ${title}`} aria-pressed="false"><span aria-hidden="true">↗</span></button>}
+</span>

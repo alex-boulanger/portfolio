@@ -8,12 +8,13 @@ import Window from './Window.astro';
 import { DEFAULT_PATTERN, PATTERNS } from '../../lib/desktop/patterns';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
 ---
 
-<Window id="paint" title="paint" x={Astro.props.x} y={Astro.props.y}>
+<Window closed={Astro.props.closed} id="paint" title="paint.dll" x={Astro.props.x} y={Astro.props.y}>
 	<div class="paint">
 		<div class="tools" role="radiogroup" aria-label="Dither pattern">
 			{

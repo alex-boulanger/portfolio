@@ -2,12 +2,13 @@
 import Window from './Window.astro';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
 ---
 
-<Window id="minesweeper" title="minesweeper" x={Astro.props.x} y={Astro.props.y}>
+<Window closed={Astro.props.closed} id="minesweeper" title="minesweeper" x={Astro.props.x} y={Astro.props.y}>
 	<div class="game" data-minesweeper>
 		<div class="status">
 			<output class="lcd pixel" data-mines aria-label="Mines left">010</output>

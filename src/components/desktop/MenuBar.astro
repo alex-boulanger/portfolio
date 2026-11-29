@@ -3,6 +3,7 @@
  * The menubar shared by every desktop page: home, nav, cv, Brussels time.
  * Persisted across client-side navigation; it marks the current page itself.
  */
+import AppMenu from './AppMenu.astro';
 import { links } from '../../lib/links';
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
@@ -25,6 +26,7 @@ const isCurrent = (href: string, at: string) => at === href || at.startsWith(`${
 		}
 		<a href={links[0].href}>cv ↗</a>
 	</nav>
+	<AppMenu />
 	<span class="time" data-clock aria-hidden="true"></span>
 </header>
 
@@ -32,7 +34,7 @@ const isCurrent = (href: string, at: string) => at === href || at.startsWith(`${
 	.menubar {
 		position: sticky;
 		top: 0;
-		z-index: 100;
+		z-index: 10000;
 		display: flex;
 		align-items: center;
 		gap: 4px;

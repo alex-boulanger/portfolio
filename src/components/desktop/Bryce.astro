@@ -11,6 +11,7 @@ import Window from './Window.astro';
 const parts = ['terrain', 'mood', 'objects'];
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 }
@@ -18,7 +19,7 @@ interface Props {
 const ratios = ['free', '1:1', '4:5', '3:2', '16:9', '9:16'];
 ---
 
-<Window id="bryce" title="bryce.exe" x={Astro.props.x} y={Astro.props.y} width={330} zoomable>
+<Window closed={Astro.props.closed} id="bryce" title="bryce.exe" x={Astro.props.x} y={Astro.props.y} width={330} zoomable>
 	<div class="bryce" data-bryce>
 		<div class="stage">
 			<div class="viewport" data-viewport>
@@ -297,7 +298,7 @@ const ratios = ['free', '1:1', '4:5', '3:2', '16:9', '9:16'];
 	import { makeScene, PARTS, randomSeed, render, sceneId, type Camera, type Scene, type Seeds } from '../../lib/desktop/bryce';
 	import { onPage, pageSignal } from '../../lib/desktop/lifecycle';
 	import { currentPalette, PALETTES, REDRAW, setPalette } from '../../lib/desktop/palette';
-	import { toggleZoom, ZOOMED } from '../../lib/desktop/windows';
+	import { toggleZoom } from '../../lib/desktop/windows';
 
 	// CSS pixels per rendered pixel in the viewport: chunky, and quick
 	const CELL = 2;
@@ -356,6 +357,7 @@ const ratios = ['free', '1:1', '4:5', '3:2', '16:9', '9:16'];
 		const go = (passes?: number[]) => {
 			if (exporting) return;
 			cancel();
+			if (!viewport.clientWidth || !viewport.clientHeight || signal.aborted) return;
 			fit();
 			save.disabled = true;
 			cancel = render(canvas, scene, camera, {
@@ -462,20 +464,19 @@ const ratios = ['free', '1:1', '4:5', '3:2', '16:9', '9:16'];
 		viewport.addEventListener('pointerup', drop);
 		viewport.addEventListener('pointercancel', drop);
 
-		// ---- expand / shrink: the same as the window's zoom box
-		win.addEventListener(ZOOMED, () => requestAnimationFrame(() => go()));
+		// Recalculate from the actual viewport after expand, restore, reopen,
+		// or browser resizing. Hidden windows must not render at zero size.
+		let resizeFrame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(resizeFrame);
+			resizeFrame = requestAnimationFrame(() => go());
+		});
+		observer.observe(viewport);
+		signal.addEventListener('abort', () => {
+			observer.disconnect();
+			cancelAnimationFrame(resizeFrame);
+		}, { once: true });
 		root.querySelectorAll('[data-expand]').forEach((b) => b.addEventListener('click', () => toggleZoom(win)));
-		addEventListener(
-			'keydown',
-			(e) => {
-				if (e.key === 'Escape' && win.classList.contains('expanded')) toggleZoom(win, false);
-			},
-			{ signal }
-		);
-		// trashing it while zoomed also brings it back to size
-		new MutationObserver(() => {
-			if (win.hidden && win.classList.contains('expanded')) toggleZoom(win, false);
-		}).observe(win, { attributes: true, attributeFilter: ['hidden'] });
 
 		// ---- save: re-render at export size in the chosen ratio and mode
 		save.addEventListener('click', () => {

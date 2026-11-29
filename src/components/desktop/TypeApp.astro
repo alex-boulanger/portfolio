@@ -3,6 +3,7 @@
 import Window from './Window.astro';
 
 interface Props {
+	closed?: boolean;
 	x: number;
 	y: number;
 	href: string;
@@ -11,7 +12,7 @@ interface Props {
 const { x, y, href } = Astro.props;
 ---
 
-<Window id="type" title="type" x={x} y={y} width={320}>
+<Window closed={Astro.props.closed} id="type" title="type" x={x} y={y} width={320}>
 	<div class="type">
 		<input class="field pixel" type="text" value="hello" maxlength="24" spellcheck="false" aria-label="Text to set in Modulartype" data-type-input />
 		<p class="specimen" data-type-output aria-hidden="true">hello</p>
