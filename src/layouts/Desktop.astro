@@ -1,7 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import Backdrop from '../components/desktop/Backdrop.astro';
-import MenuBar from '../components/desktop/MenuBar.astro';
+import Taskbar from '../components/desktop/Taskbar.astro';
 import Meta from '../components/Meta.astro';
 import { PALETTES, SESSION_KEY } from '../lib/desktop/palette';
 import '../styles/desktop.css';
@@ -33,7 +33,7 @@ const paletteIds = PALETTES.map((p) => p.id);
 		<ClientRouter fallback="swap" />
 	</head>
 	<body>
-		<MenuBar />
+		<Taskbar />
 		<Backdrop />
 		<slot />
 	</body>

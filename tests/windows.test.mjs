@@ -9,19 +9,24 @@ let browser;
 before(async () => { browser = await chromium.launch({ channel: process.env.TEST_BROWSER_CHANNEL || undefined }); });
 after(async () => { await browser?.close(); });
 
-async function openApp(page, id) {
- const menu = page.locator('[data-app-menu]');
+async function startMenu(page) {
+ const menu = page.locator('[data-start-menu]');
  if (!(await menu.evaluate(el => el.open))) await menu.locator('summary').click();
- await menu.locator(`[data-opens="${id}"]`).click();
+ return menu;
+}
+async function openApp(page, id) {
+ const menu = await startMenu(page);
+ const programs = menu.locator('[data-programs] [data-sub-toggle]');
+ if ((await programs.getAttribute('aria-expanded')) !== 'true') await programs.click();
+ await menu.locator(`[data-app-list] [data-opens="${id}"]`).click();
 }
 async function reset(page) {
- const menu = page.locator('[data-app-menu]');
- if (!(await menu.evaluate(el => el.open))) await menu.locator('summary').click();
+ const menu = await startMenu(page);
  await menu.locator('[data-reset-desktop]').click();
 }
 async function loaded(page, path = '/') {
  await page.goto(baseURL + path);
- await page.waitForFunction(() => document.querySelector('[data-app-menu]')?.hidden === false);
+ await page.waitForFunction(() => document.querySelector('[data-start-menu]')?.dataset.ready === 'true');
 }
 const near = (a, b, label) => assert.ok(Math.abs(a - b) < 2, `${label}: ${a} vs ${b}`);
 
@@ -51,7 +56,8 @@ for (const viewport of [{width:1440,height:1000},{width:1024,height:768},{width:
     await minimize.click();
     assert.ok(await win.isHidden(), `${id}: minimize hides window`);
     assert.equal(await page.locator(`[data-app-list] [data-opens="${id}"]`).getAttribute('data-state'),'minimized');
-    assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'SUMMARY');
+    // focus lands on the window's taskbar button on desktop, on Start on phones
+    assert.equal(await page.evaluate(()=>document.activeElement?.dataset.task ?? document.activeElement?.tagName), viewport.width>900 ? id : 'SUMMARY');
     await openApp(page,id);
     const zoom=win.locator('[data-zoom]');
     if (await zoom.count()) {
@@ -60,7 +66,8 @@ for (const viewport of [{width:1440,height:1000},{width:1024,height:768},{width:
      assert.equal(await zoom.getAttribute('aria-pressed'),'true');
      const expanded=await win.boundingBox();
      assert.ok(expanded.width>initial.width, `${id}: expands`);
-     assert.ok(expanded.y>=26 && expanded.y+expanded.height<=viewport.height, `${id}: stays within viewport`);
+     const bars=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement);return {top:parseFloat(s.getPropertyValue('--bar-top')),bottom:parseFloat(s.getPropertyValue('--bar-bottom'))};});
+     assert.ok(expanded.y>=bars.top && expanded.y+expanded.height<=viewport.height-bars.bottom, `${id}: stays clear of the taskbar`);
      await minimize.click();
      await openApp(page,id);
      assert.equal(await zoom.getAttribute('aria-pressed'),'true',`${id}: minimized fullscreen window restores fullscreen`);
@@ -115,13 +122,13 @@ test('Dragged position survives maximize and viewport changes recalculate Bryce 
  } finally {await page.close();}
 });
 
-test('Top menu and controls work through client-side navigation', async () => {
+test('Taskbar and Start menu work through client-side navigation', async () => {
  const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  try {
   await loaded(page);
   for(const path of ['/personal-projects','/writing','/personal-projects']) {
-   await page.locator(`.menubar nav a[href="${path}"]`).click();
+   await (await startMenu(page)).locator(`a[data-nav][href="${path}"]`).click();
    await page.waitForURL(baseURL+path);
    await page.waitForSelector('[data-app-list] [data-opens="page-window"]', {state:'attached'});
    const doc=page.locator('#page-window');
@@ -146,5 +153,54 @@ test('Top menu and controls work through client-side navigation', async () => {
   assert.ok(await page.locator('#about').isHidden());
   await openApp(page,'about');
   assert.deepEqual(errors,[]);
+ } finally {await page.close();}
+});
+
+test('Desktop shortcuts open on one click, drag to a cell and remember it', async () => {
+ const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try {
+  await loaded(page);
+  const ids=await page.locator('[data-shortcut]').evaluateAll(els=>els.map(e=>e.dataset.shortcut));
+  for (const id of ['about','projects','writing','cv','github','minesweeper','paint','bryce','trash']) assert.ok(ids.includes(id),`${id} has a shortcut`);
+  for (const img of await page.locator('[data-shortcut] img').all()) assert.ok(await img.evaluate(i=>i.complete && i.naturalWidth>0),`${await img.getAttribute('src')} loads`);
+  // one click opens
+  await page.locator('[data-shortcut="minesweeper"]').click();
+  assert.ok(await page.locator('#minesweeper').isVisible());
+  // a drag moves the icon without opening anything, onto the grid
+  const icon=page.locator('[data-shortcut="defrag"]');
+  const from=await icon.boundingBox();
+  await page.mouse.move(from.x+40,from.y+20); await page.mouse.down();
+  await page.mouse.move(from.x+640,from.y+250,{steps:6}); await page.mouse.up();
+  assert.ok(await page.locator('#defrag').isHidden(),'dragging does not open');
+  const to=await icon.boundingBox();
+  assert.ok(to.x>from.x+500,'moved right');
+  assert.equal((to.x-8)%84,0,'snapped to a column'); assert.equal((to.y-8)%78,0,'snapped to a row');
+  // the cell survives a reload, and reset puts it back
+  await loaded(page);
+  near((await icon.boundingBox()).x,to.x,'remembered x');
+  await reset(page);
+  near((await icon.boundingBox()).x,from.x,'reset x');
+  // no two icons share a cell
+  const boxes=await page.locator('[data-shortcut]').evaluateAll(els=>els.map(e=>`${e.offsetLeft},${e.offsetTop}`));
+  assert.equal(new Set(boxes).size,boxes.length);
+  assert.deepEqual(errors,[]);
+ } finally {await page.close();}
+});
+
+test('Taskbar button focuses, minimizes and restores its window', async () => {
+ const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ try {
+  await loaded(page);
+  const task=page.locator('[data-task="about"]');
+  await page.locator('#about').click();
+  assert.equal(await task.getAttribute('aria-pressed'),'true');
+  await task.click();
+  assert.ok(await page.locator('#about').isHidden(),'active window minimizes');
+  assert.ok(await task.isVisible(),'minimized keeps its button');
+  await task.click();
+  assert.ok(await page.locator('#about').isVisible(),'restores');
+  await page.locator('#about [data-close]').click();
+  assert.ok(await task.isHidden(),'closed windows leave the taskbar');
  } finally {await page.close();}
 });

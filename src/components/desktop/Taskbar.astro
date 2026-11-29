@@ -1,0 +1,337 @@
+---
+/*
+ * The taskbar shared by every desktop page, persisted across client-side
+ * navigation. Above 900px it sits at the bottom, Win95 style: Start menu,
+ * one button per open or minimized window, and a tray with the Brussels time.
+ * On phones it is the top bar: Start plus the main links, no window buttons.
+ * lib/desktop/windows.ts fills the programs list and the window buttons.
+ */
+import { iconSrc } from '../../lib/desktop/icons';
+import { links } from '../../lib/links';
+
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const isCurrent = (href: string) => path === href || path.startsWith(`${href}/`);
+const [cv, ...elsewhere] = links;
+const places = [
+	{ href: '/personal-projects', label: 'projects', icon: 'briefcase' },
+	{ href: '/writing', label: 'writing', icon: 'directory_closed_cool' },
+];
+---
+
+<header class="taskbar pixel" transition:persist="taskbar" data-taskbar>
+	<details class="start" data-start-menu>
+		<summary class="start-button bevel"><img src={iconSrc('computer', 16)} alt="" width="16" height="16" /> start</summary>
+		<div class="start-panel bevel">
+			<p class="banner" aria-hidden="true">alex boulanger <b>95</b></p>
+			<ul class="items">
+				<li class="has-sub" data-programs hidden>
+					<button type="button" class="item" data-sub-toggle aria-expanded="false" aria-controls="start-programs">
+						<img src={iconSrc('directory_closed_cool_2')} alt="" width="32" height="32" /> programs
+					</button>
+					<ul class="sub bevel" id="start-programs" data-app-list aria-label="Programs"></ul>
+				</li>
+				<li class="has-sub">
+					<button type="button" class="item" data-sub-toggle aria-expanded="false" aria-controls="start-links">
+						<img src={iconSrc('url_102')} alt="" width="32" height="32" /> elsewhere
+					</button>
+					<ul class="sub bevel" id="start-links" aria-label="Elsewhere">
+						{elsewhere.map((l) => (
+							<li><a class="item" href={l.href}><img src={iconSrc('url_102', 16)} alt="" width="16" height="16" /> {l.label} ↗</a></li>
+						))}
+					</ul>
+				</li>
+				{places.map((p) => (
+					<li><a class="item" href={p.href} data-nav aria-current={isCurrent(p.href) ? 'page' : undefined}><img src={iconSrc(p.icon)} alt="" width="32" height="32" /> {p.label}</a></li>
+				))}
+				<li><a class="item" href={cv.href}><img src={iconSrc('document')} alt="" width="32" height="32" /> cv ↗</a></li>
+				<li class="sep" role="separator"></li>
+				<li><a class="item" href="/" data-nav-home><img src={iconSrc('computer')} alt="" width="32" height="32" /> desktop</a></li>
+				<li><button type="button" class="item" data-reset-desktop><img src={iconSrc('start_menu_shortcuts')} alt="" width="32" height="32" /> reset desktop</button></li>
+				<li><button type="button" class="item" data-shut-down><img src={iconSrc('shut_down_cool')} alt="" width="32" height="32" /> shut down…</button></li>
+			</ul>
+		</div>
+	</details>
+	<nav class="quick" aria-label="Primary">
+		{places.map((p) => (
+			<a href={p.href} data-nav aria-current={isCurrent(p.href) ? 'page' : undefined}>{p.label}</a>
+		))}
+		<a href={cv.href}>cv ↗</a>
+	</nav>
+	<ul class="tasks" data-task-list aria-label="Windows"></ul>
+	<div class="tray bevel-in">
+		<img src={iconSrc('loudspeaker_rays', 16)} alt="" width="16" height="16" />
+		<span data-clock aria-hidden="true"></span>
+	</div>
+</header>
+<span class="sr-only" data-window-status role="status" aria-live="polite"></span>
+<button type="button" class="shutdown pixel" data-shutdown hidden>
+	<span>it's now safe to turn off<br />your computer.</span>
+	<small>click anywhere to come back</small>
+</button>
+
+<style is:global>
+	.taskbar {
+		position: sticky;
+		top: 0;
+		z-index: 10000;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		height: var(--bar-top);
+		padding: 0 4px;
+		background: var(--face);
+		box-shadow: inset 0 -1px var(--ink), inset 0 1px var(--hi);
+		white-space: nowrap;
+	}
+
+	.taskbar img {
+		display: inline-block;
+		flex: none;
+		image-rendering: pixelated;
+	}
+
+	/* ---------- start ---------- */
+	.start { position: relative; flex: none; }
+	.start-button {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		height: 24px;
+		padding: 0 8px 0 5px;
+		background: var(--face);
+		font-weight: 700;
+		cursor: pointer;
+		list-style: none;
+	}
+	.start-button::-webkit-details-marker { display: none; }
+	.start[open] .start-button { box-shadow: var(--bevel-in); }
+	.start-button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -5px; }
+
+	.start-panel {
+		position: absolute;
+		left: 0;
+		top: calc(100% + 3px);
+		display: flex;
+		min-width: 230px;
+		padding: 3px;
+		background: var(--face);
+	}
+
+	.banner {
+		flex: none;
+		width: 26px;
+		padding: 8px 0;
+		background: var(--ink);
+		color: var(--paper);
+		font: 500 18px/26px var(--sans);
+		letter-spacing: -0.02em;
+		writing-mode: vertical-rl;
+		rotate: 180deg;
+	}
+	.banner b { color: var(--c1); font-weight: 500; }
+
+	.items, .sub { margin: 0; padding: 0; list-style: none; }
+	.items { flex: 1; }
+	.items > li { position: relative; }
+
+	.item {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		min-height: 40px;
+		padding: 3px 18px 3px 6px;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.item:hover,
+	.item:focus-visible,
+	.has-sub:hover > .item,
+	[data-sub-toggle][aria-expanded='true'] {
+		background: var(--ink);
+		color: var(--paper);
+		outline: none;
+	}
+	.item[aria-current='page'] { text-decoration: underline; text-underline-offset: 3px; }
+	.has-sub > .item::after { content: '▸'; margin-left: auto; padding-left: 16px; }
+
+	.sep { height: 0; margin: 3px 2px; border-top: 1px solid var(--lo); border-bottom: 1px solid var(--hi); }
+
+	.sub {
+		position: absolute;
+		left: calc(100% - 2px);
+		bottom: -3px;
+		z-index: 1;
+		display: none;
+		min-width: 190px;
+		padding: 3px;
+		background: var(--face);
+	}
+	.sub .item { min-height: 26px; gap: 8px; }
+	.has-sub:has(> [aria-expanded='true']) > .sub { display: block; }
+	@media (hover: hover) {
+		.has-sub:hover > .sub { display: block; }
+	}
+
+	/* program state: a dot when open, a ring when minimized */
+	.sub button[data-state]::after { content: ''; flex: none; width: 6px; height: 6px; margin-left: auto; border: 1px solid transparent; border-radius: 50%; }
+	.sub button[data-state='open']::after { background: currentColor; }
+	.sub button[data-state='minimized']::after { border-color: currentColor; }
+
+	/* ---------- phones: quick links ---------- */
+	.quick { display: flex; min-width: 0; }
+	.quick a { padding: 1px 7px; }
+	.quick a:hover, .quick a:focus-visible, .quick a[aria-current='page'] { background: var(--ink); color: var(--paper); outline: none; }
+
+	/* ---------- window buttons ---------- */
+	.tasks { display: none; }
+
+	/* ---------- tray ---------- */
+	.tray {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex: none;
+		height: 24px;
+		margin-left: auto;
+		padding: 0 8px 0 6px;
+	}
+
+	/* ---------- desktop: a Win95 taskbar along the bottom ---------- */
+	@media (min-width: 901px) {
+		.taskbar {
+			position: fixed;
+			inset: auto 0 0;
+			height: var(--bar-bottom);
+			padding-bottom: env(safe-area-inset-bottom, 0px);
+			box-shadow: inset 0 1px var(--face), inset 0 2px var(--hi);
+		}
+		.start-panel { top: auto; bottom: calc(100% + 1px); }
+		.quick { display: none; }
+		.tasks {
+			display: flex;
+			flex: 1;
+			gap: 3px;
+			min-width: 0;
+			margin: 0 0 0 2px;
+			padding: 0;
+			list-style: none;
+		}
+		.tasks li { flex: 0 1 170px; min-width: 0; }
+		.tasks button {
+			display: flex;
+			align-items: center;
+			gap: 5px;
+			width: 100%;
+			height: 24px;
+			padding: 0 6px;
+			border: 0;
+			background: var(--face);
+			box-shadow: var(--bevel-out);
+			color: var(--ink);
+			font: inherit;
+			cursor: pointer;
+		}
+		.tasks button span { overflow: hidden; text-overflow: ellipsis; }
+		.tasks button[aria-pressed='true'] {
+			box-shadow: var(--bevel-in);
+			/* the pressed button's checkered fill */
+			background: repeating-conic-gradient(var(--hi) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px;
+			font-weight: 700;
+		}
+		.tasks button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+	}
+
+	@media (max-width: 900px) {
+		.start-panel { max-height: calc(100dvh - var(--bar-top) - 12px); overflow-y: auto; }
+		.sub { position: static; display: none; min-width: 0; padding: 0 0 0 26px; box-shadow: none; }
+		.has-sub:hover > .sub { display: none; }
+		.has-sub:has(> [aria-expanded='true']) > .sub { display: block; }
+	}
+
+	@media (pointer: coarse) {
+		.sub .item { min-height: 44px; }
+	}
+
+	/* ---------- shut down ---------- */
+	.shutdown {
+		position: fixed;
+		inset: 0;
+		z-index: 20000;
+		display: grid;
+		place-content: center;
+		gap: 24px;
+		border: 0;
+		background: var(--ink);
+		color: var(--c3);
+		font-size: clamp(20px, 3vw, 34px);
+		text-align: center;
+		cursor: default;
+	}
+	.shutdown small { color: var(--paper); font-size: 13px; opacity: 0.6; }
+	.shutdown:focus-visible { outline: none; }
+
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+
+<script>
+	import { clock } from '../../lib/desktop/toys';
+
+	// the taskbar is persisted: everything here runs once per visit
+	clock(document.querySelector('[data-clock]')!);
+
+	const menu = document.querySelector<HTMLDetailsElement>('[data-start-menu]')!;
+	const summary = menu.querySelector('summary')!;
+	const subs = [...menu.querySelectorAll<HTMLButtonElement>('[data-sub-toggle]')];
+	const closeSubs = (except?: HTMLButtonElement) => subs.forEach((b) => b !== except && b.setAttribute('aria-expanded', 'false'));
+
+	menu.addEventListener('toggle', () => !menu.open && closeSubs());
+	subs.forEach((b) =>
+		b.addEventListener('click', () => {
+			closeSubs(b);
+			b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+		})
+	);
+	// leaving for another page (or opening a window) puts the menu away
+	menu.addEventListener('click', (e) => {
+		if ((e.target as Element).closest('a, [data-opens]')) menu.open = false;
+	});
+	document.addEventListener('pointerdown', (e) => {
+		if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+	});
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape' || !menu.open) return;
+		// first in line: Escape closes the menu before it reaches any window
+		e.stopImmediatePropagation();
+		menu.open = false;
+		summary.focus();
+	});
+
+	const shutdown = document.querySelector<HTMLButtonElement>('[data-shutdown]')!;
+	menu.querySelector('[data-shut-down]')!.addEventListener('click', () => {
+		menu.open = false;
+		shutdown.hidden = false;
+		shutdown.focus();
+	});
+	shutdown.addEventListener('click', () => {
+		shutdown.hidden = true;
+		summary.focus();
+	});
+	shutdown.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape') shutdown.click();
+	});
+
+	// the server-rendered highlight goes stale across client-side navigation
+	document.addEventListener('astro:page-load', () => {
+		const at = location.pathname.replace(/\/$/, '') || '/';
+		document.querySelectorAll<HTMLAnchorElement>('[data-taskbar] [data-nav]').forEach((a) => {
+			const href = a.getAttribute('href')!;
+			if (at === href || at.startsWith(`${href}/`)) a.setAttribute('aria-current', 'page');
+			else a.removeAttribute('aria-current');
+		});
+	});
+</script>

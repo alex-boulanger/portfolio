@@ -31,7 +31,14 @@ export const trash = (icon: HTMLElement, win: HTMLElement) => {
 			})
 		);
 		list.dataset.empty = String(!items.length);
-		icon.classList.toggle('full', items.length > 0);
+		const full = items.length > 0;
+		icon.classList.toggle('full', full);
+		const src = (full ? icon.dataset.fullSrc : icon.dataset.emptySrc) ?? '';
+		const img = icon.querySelector('img');
+		if (img && src && img.getAttribute('src') !== src) {
+			img.src = src;
+			icon.querySelector<HTMLElement>('.glyph')?.style.setProperty('--src', `url(${src})`);
+		}
 		empty.disabled = !items.length;
 	};
 
