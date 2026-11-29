@@ -1,0 +1,74 @@
+---
+import Window from './Window.astro';
+
+interface Props {
+	x: number;
+	y: number;
+}
+
+const COUNT = 7 * 5;
+---
+
+<Window id="bubble-wrap" title="bubble wrap" x={Astro.props.x} y={Astro.props.y}>
+	<div class="wrap">
+		<div class="sheet" data-sheet>
+			{Array.from({ length: COUNT }, (_, i) => <button type="button" class="bubble" aria-pressed="false" aria-label={`bubble ${i + 1}`} />)}
+		</div>
+		<p class="pixel">popped <span data-popped>0</span></p>
+	</div>
+</Window>
+
+<style>
+	.wrap {
+		display: grid;
+		gap: 6px;
+		padding: 8px;
+	}
+
+	.sheet {
+		display: grid;
+		grid-template-columns: repeat(7, 26px);
+		gap: 3px;
+		padding: 4px;
+		background: color-mix(in srgb, var(--c4) 35%, var(--paper));
+		border: 1px solid var(--ink);
+		touch-action: none;
+		width: max-content;
+	}
+
+	.bubble {
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 1px solid var(--ink);
+		border-radius: 50%;
+		/* a dithered highlight instead of a gradient */
+		background:
+			radial-gradient(circle at 32% 30%, var(--paper) 0 3px, transparent 3.5px),
+			radial-gradient(var(--ink) 0.6px, transparent 0.9px) 0 0 / 3px 3px,
+			var(--c4);
+		cursor: pointer;
+		transition: scale 0.08s;
+	}
+
+	.bubble:hover {
+		scale: 1.06;
+	}
+
+	.bubble:global(.popped) {
+		background: color-mix(in srgb, var(--c4) 40%, var(--paper));
+		border-style: dashed;
+		scale: 0.82;
+		cursor: default;
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { bubbleWrap } from '../../lib/desktop/bubbles';
+
+	onPage(() => {
+		if (!document.querySelector('[data-sheet]')) return;
+		bubbleWrap(document.querySelector('[data-sheet]')!, document.querySelector('[data-popped]')!);
+	});
+</script>

@@ -83,7 +83,7 @@ const threshold = 0.5;
 	.strip-label {
 		display: block;
 		margin-bottom: 0.5rem;
-		color: rgb(255 255 255 / 0.48);
+		color: color-mix(in srgb, var(--ink) 68%, transparent);
 		font-size: 0.6875rem;
 		letter-spacing: 0.13em;
 	}
@@ -92,11 +92,11 @@ const threshold = 0.5;
 	.frame {
 		height: clamp(4.5rem, 11vw, 6.5rem);
 		border: 1px solid var(--rule);
-		background: #c6c3bc;
+		background: var(--paper);
 	}
 
 	.tone {
-		background: linear-gradient(90deg, #c6c3bc, #0a0a0a);
+		background: linear-gradient(90deg, var(--paper), var(--ink));
 	}
 
 	canvas {
@@ -123,7 +123,7 @@ const threshold = 0.5;
 		gap: 1rem;
 	}
 
-	output { color: rgb(255 255 255 / 0.58); }
+	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
 
 	input[type='range'] {
 		width: 100%;
@@ -162,7 +162,7 @@ const threshold = 0.5;
 
 	.note {
 		margin: 0;
-		color: rgb(255 255 255 / 0.58);
+		color: color-mix(in srgb, var(--ink) 68%, transparent);
 		font-size: 0.75rem;
 		line-height: 1.6;
 	}

@@ -81,8 +81,8 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 
 	.plot {
 		min-width: 0;
-		background: #c6c3bc;
-		color: #0a0a0a;
+		background: var(--paper);
+		color: var(--ink);
 		aspect-ratio: 1;
 	}
 
@@ -102,14 +102,14 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 		fill: none;
 	}
 
-	.axis { stroke: rgb(10 10 10 / 0.24); stroke-width: 1; }
-	.guide { stroke: rgb(10 10 10 / 0.14); stroke-width: 1; stroke-dasharray: 3 4; }
-	.sample-path { stroke: #0a0a0a; stroke-width: 1.4; }
-	.sample-points circle { fill: #0a0a0a; }
-	.projection { stroke: #0000ff; stroke-width: 1; stroke-dasharray: 3 3; }
-	.radius { stroke: #0000ff; stroke-width: 1.5; }
-	.active-point { fill: #0000ff; }
-	.axis-label { fill: rgb(10 10 10 / 0.56); font: 10px ui-monospace, monospace; }
+	.axis { stroke: color-mix(in srgb, var(--ink) 24%, transparent); stroke-width: 1; }
+	.guide { stroke: color-mix(in srgb, var(--ink) 14%, transparent); stroke-width: 1; stroke-dasharray: 3 4; }
+	.sample-path { stroke: var(--ink); stroke-width: 1.4; }
+	.sample-points circle { fill: var(--ink); }
+	.projection { stroke: var(--c3); stroke-width: 1; stroke-dasharray: 3 3; }
+	.radius { stroke: var(--c3); stroke-width: 1.5; }
+	.active-point { fill: var(--c3); }
+	.axis-label { fill: color-mix(in srgb, var(--ink) 56%, transparent); font: 11px var(--pixel); }
 
 	.controls {
 		display: grid;
@@ -129,7 +129,7 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 		gap: 1rem;
 	}
 
-	output { color: rgb(255 255 255 / 0.58); }
+	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
 
 	input[type='range'] {
 		width: 100%;
@@ -161,7 +161,7 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 	.values div { padding: 0.65rem 0; border-bottom: 1px solid var(--rule); }
 	.values div:nth-child(odd) { padding-right: 0.75rem; }
 	.values div:nth-child(even) { padding-left: 0.75rem; border-left: 1px solid var(--rule); }
-	.values dt { color: rgb(255 255 255 / 0.48); }
+	.values dt { color: color-mix(in srgb, var(--ink) 68%, transparent); }
 	.values dd { margin: 0.2rem 0 0; }
 
 	@media (max-width: 720px) {

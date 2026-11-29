@@ -105,8 +105,8 @@ const onCount = cells.filter((cell) => cell.on).length;
 	.plot {
 		min-width: 0;
 		border: 1px solid var(--rule);
-		background: #c6c3bc;
-		color: #0a0a0a;
+		background: var(--paper);
+		color: var(--ink);
 		aspect-ratio: 1;
 	}
 
@@ -118,20 +118,20 @@ const onCount = cells.filter((cell) => cell.on).length;
 
 	rect {
 		fill: none;
-		stroke: rgb(10 10 10 / 0.16);
+		stroke: color-mix(in srgb, var(--ink) 16%, transparent);
 		stroke-width: 1;
 		vector-effect: non-scaling-stroke;
 	}
 
 	text {
-		fill: rgb(10 10 10 / 0.62);
+		fill: color-mix(in srgb, var(--ink) 62%, transparent);
 		font: 9px ui-monospace, monospace;
 		text-anchor: middle;
 		dominant-baseline: central;
 	}
 
-	g[data-on='true'] rect { fill: #0a0a0a; }
-	g[data-on='true'] text { fill: #c6c3bc; }
+	g[data-on='true'] rect { fill: var(--ink); }
+	g[data-on='true'] text { fill: var(--paper); }
 
 	.controls {
 		display: grid;
@@ -151,7 +151,7 @@ const onCount = cells.filter((cell) => cell.on).length;
 		gap: 1rem;
 	}
 
-	output { color: rgb(255 255 255 / 0.58); }
+	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
 
 	input[type='range'] {
 		width: 100%;
@@ -176,20 +176,20 @@ const onCount = cells.filter((cell) => cell.on).length;
 		border-bottom: 1px solid var(--rule);
 	}
 
-	.values dt { color: rgb(255 255 255 / 0.48); }
+	.values dt { color: color-mix(in srgb, var(--ink) 68%, transparent); }
 	.values dd { margin: 0; }
 
 	.strip-label {
 		display: block;
 		margin-bottom: 0.5rem;
-		color: rgb(255 255 255 / 0.48);
+		color: color-mix(in srgb, var(--ink) 68%, transparent);
 		font-size: 0.6875rem;
 		letter-spacing: 0.13em;
 	}
 
 	.frame {
 		border: 1px solid var(--rule);
-		background: #c6c3bc;
+		background: var(--paper);
 	}
 
 	canvas {
@@ -215,7 +215,7 @@ const onCount = cells.filter((cell) => cell.on).length;
 
 	.note {
 		margin: 0;
-		color: rgb(255 255 255 / 0.58);
+		color: color-mix(in srgb, var(--ink) 68%, transparent);
 		font-size: 0.75rem;
 		line-height: 1.6;
 	}

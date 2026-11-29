@@ -1,12 +1,12 @@
 ---
 import { getEntry } from 'astro:content';
-import Base from '../layouts/Base.astro';
-import Landing from '../components/Landing.astro';
+import Desktop from '../components/desktop/Desktop.astro';
+import DesktopLayout from '../layouts/Desktop.astro';
 
 const entry = await getEntry('landing', 'home');
 if (!entry) throw new Error('Missing landing content');
 ---
 
-<Base title={entry.data.title} description={entry.data.description}>
-	<Landing entry={entry} />
-</Base>
+<DesktopLayout title={entry.data.title} description={entry.data.description}>
+	<Desktop />
+</DesktopLayout>

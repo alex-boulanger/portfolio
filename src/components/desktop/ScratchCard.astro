@@ -1,0 +1,71 @@
+---
+import Window from './Window.astro';
+
+interface Props {
+	x: number;
+	y: number;
+}
+---
+
+<Window id="scratch-card" title="scratch card" x={Astro.props.x} y={Astro.props.y} width={240}>
+	<div class="card" data-card>
+		<div class="ticket">
+			<p class="prize" data-prize aria-live="polite"></p>
+			<canvas class="foil" data-foil aria-label="Scratch the foil to reveal the prize"></canvas>
+		</div>
+		<button type="button" class="button" data-again hidden>new card</button>
+	</div>
+</Window>
+
+<style>
+	.card {
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+		padding: 8px;
+	}
+
+	.ticket {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 2 / 1;
+		border: 1px dashed var(--ink);
+		background: var(--c1);
+	}
+
+	.prize {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		padding: 10px;
+		font-size: 20px;
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+		text-align: center;
+	}
+
+	.foil {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+		cursor: crosshair;
+		touch-action: none;
+	}
+
+	.card:global(.revealed) .foil {
+		pointer-events: none;
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { scratchCard } from '../../lib/desktop/scratch';
+
+	onPage(() => {
+		if (!document.querySelector('[data-card]')) return;
+		scratchCard(document.querySelector('[data-card]')!);
+	});
+</script>

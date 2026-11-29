@@ -1,0 +1,173 @@
+---
+/*
+ * A desktop page that isn't the desktop: one big window over the wallpaper
+ * (menubar and wallpaper come from the layout), plus any small apps passed in
+ * the `widgets` slot, which start in a rail beside it rather than over it.
+ * Everything drags by its title bar; the big window's close box goes back to
+ * the desktop.
+ */
+
+interface Props {
+	title: string;
+	/** Dark body, for the terminal-style pages. */
+	dark?: boolean;
+	/** Where the close box leads. */
+	closeHref?: string;
+	/** False when the page sets its own h1 and the title bar is just a label. */
+	heading?: boolean;
+}
+
+const { title, dark = false, closeHref = '/', heading = true } = Astro.props;
+const Title = heading ? 'h1' : 'span';
+const closeLabel = closeHref === '/' ? 'Close, back to the desktop' : `Close, back to ${closeHref.replace(/^\//, '')}`;
+---
+
+<main class="page" data-page>
+	<article class:list={['doc', { dark }]} data-win aria-labelledby={heading ? 'page-title' : undefined}>
+		<div class="bar pixel" data-drag>
+			<a class="box" href={closeHref} aria-label={closeLabel}></a>
+			<Title id={heading ? 'page-title' : undefined} class="title">{title}</Title>
+			<span class="box-group">
+				<button type="button" class="box box--collapse" data-collapse aria-label={`Roll up ${title}`} aria-pressed="false"></button>
+				<button type="button" class="box box--zoom" data-zoom aria-label={`Zoom ${title}`} aria-pressed="false"></button>
+			</span>
+		</div>
+		<div class="body">
+			<slot />
+		</div>
+	</article>
+	<aside class="rail" aria-label="Apps"><slot name="widgets" /></aside>
+</main>
+
+<style>
+	.page {
+		position: relative;
+		z-index: 1;
+		display: grid;
+		grid-template-columns: minmax(0, 1120px);
+		justify-content: center;
+		align-items: start;
+		gap: 32px;
+		padding: clamp(14px, 4vw, 56px) clamp(14px, 4vw, 56px) clamp(40px, 8vw, 96px);
+	}
+
+	/* with widgets, they get their own column beside the reading window */
+	.page:where(:has(.rail:not(:empty))) {
+		grid-template-columns: minmax(0, 1120px) auto;
+	}
+
+	.rail {
+		display: grid;
+		justify-items: start;
+		gap: 28px;
+	}
+
+	.rail:empty {
+		display: none;
+	}
+
+	/* widgets sit in the rail's flow instead of floating at a % of the page */
+	.rail > :global(.window) {
+		position: relative;
+		left: auto;
+		top: auto;
+	}
+
+	@media (max-width: 1100px) {
+		.page:where(:has(.rail:not(:empty))) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.rail {
+			grid-template-columns: repeat(auto-fill, minmax(240px, max-content));
+		}
+	}
+
+	.doc {
+		position: relative;
+		z-index: 6;
+		/* fill the column: auto margins alone would shrink it to its content,
+		   and an article (a size container) reports almost none */
+		width: 100%;
+		max-width: 1120px;
+		margin: 0 auto;
+		translate: var(--dx, 0px) var(--dy, 0px);
+		background: var(--paper);
+		border: 1px solid var(--ink);
+		box-shadow:
+			0 0 0 2px var(--paper),
+			0 0 0 3px var(--ink),
+			8px 8px 0 3px var(--ink);
+	}
+
+	.bar {
+		position: sticky;
+		top: 26px;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 1px 6px 2px;
+		background: var(--ink);
+		color: var(--paper);
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+	}
+
+	.doc:global(.dragging) .bar {
+		cursor: grabbing;
+	}
+
+	.doc:global(.shaded) .body {
+		display: none;
+	}
+
+	.title {
+		margin: 0;
+		font: inherit;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* zoomed: the reading window goes full width, the rail moves underneath */
+	.doc:global(.expanded) {
+		max-width: none;
+	}
+
+	.page:global(.zoomed) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.dark .body {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	@media (max-width: 900px) {
+		.bar {
+			cursor: auto;
+		}
+
+		.doc {
+			box-shadow:
+				0 0 0 2px var(--paper),
+				0 0 0 3px var(--ink);
+		}
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { windows, ZOOMED } from '../../lib/desktop/windows';
+
+	onPage(() => {
+		const page = document.querySelector<HTMLElement>('[data-page]');
+		if (!page) return;
+		// no random nudge and no icon column here: the reading window stays put until moved
+		windows(page, { jitter: false, reserveRight: 0 });
+		// a zoomed reading window takes the full width; the rail moves underneath
+		page.querySelector('.doc')!.addEventListener(ZOOMED, (e) => page.classList.toggle('zoomed', (e as CustomEvent<boolean>).detail));
+	});
+</script>

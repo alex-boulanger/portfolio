@@ -1,0 +1,132 @@
+---
+/* Trash: the icon (a drop target) and the window listing what's inside. */
+import Window from './Window.astro';
+---
+
+<button type="button" class="trash" data-trash-icon data-icon data-drop data-opens="trash" aria-label="Trash">
+	<span class="can" aria-hidden="true"></span>
+	<span class="label pixel">trash</span>
+</button>
+
+<Window id="trash" title="trash" x={60} y={46} width={260} closed>
+	<div class="contents">
+		<ul class="list pixel" data-trash-list></ul>
+		<button type="button" class="button" data-empty>empty</button>
+	</div>
+</Window>
+
+<style>
+	.trash {
+		position: absolute;
+		right: 14px;
+		bottom: 16px;
+		z-index: 4;
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		width: 76px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		cursor: pointer;
+	}
+
+	.can {
+		position: relative;
+		width: 26px;
+		height: 30px;
+		border: 1px solid var(--ink);
+		border-top-width: 3px;
+		background: repeating-linear-gradient(90deg, var(--paper) 0 4px, var(--ink) 4px 5px);
+	}
+
+	/* full: something pokes out of the top */
+	.trash:global(.full) .can::before {
+		content: '';
+		position: absolute;
+		left: 3px;
+		top: -11px;
+		width: 14px;
+		height: 9px;
+		background: var(--c3);
+		border: 1px solid var(--ink);
+		rotate: -14deg;
+	}
+
+	.trash:global(.drop-over) .can {
+		outline: 2px dashed var(--ink);
+		outline-offset: 4px;
+	}
+
+	.label {
+		padding: 0 4px;
+		background: var(--paper);
+		font-size: 13px;
+	}
+
+	.trash:hover .label,
+	.trash:focus-visible .label,
+	.trash:global(.drop-over) .label {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.trash:focus-visible {
+		outline: none;
+	}
+
+	.contents {
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+		padding: 8px;
+	}
+
+	.list {
+		width: 100%;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.list :global(li) {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding: 3px 0;
+		border-bottom: 1px dotted var(--ink);
+	}
+
+	.list[data-empty='true']::before {
+		content: 'nothing in here';
+		opacity: 0.6;
+	}
+
+	.button:disabled {
+		opacity: 0.4;
+		cursor: default;
+		pointer-events: none;
+	}
+
+	@media (max-width: 900px) {
+		.trash {
+			position: relative;
+			right: auto;
+			bottom: auto;
+			order: 10;
+			align-self: center;
+		}
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { trash } from '../../lib/desktop/trash';
+
+	onPage(() => {
+		if (!document.querySelector('[data-trash-icon]')) return;
+		trash(document.querySelector('[data-trash-icon]')!, document.getElementById('trash')!);
+	});
+</script>

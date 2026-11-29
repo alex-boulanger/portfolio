@@ -1,9 +1,30 @@
 export type Rgb = readonly [number, number, number];
 
-/** The three flat colours every dither demo is allowed: background, ink, accent. */
+/**
+ * The three flat colours every dither demo is allowed: background, ink,
+ * accent. They follow the site palette (--paper, --ink, --c3): the arrays are
+ * filled in place, so palettes handed to createCellSurface stay live.
+ */
 export const PAPER: Rgb = [198, 195, 188];
 export const INK: Rgb = [10, 10, 10];
 export const ACCENT: Rgb = [0, 0, 255];
+
+const syncTheme = () => {
+	const style = getComputedStyle(document.documentElement);
+	const take = (target: Rgb, name: string) => {
+		const hex = style.getPropertyValue(name).trim().replace('#', '');
+		if (hex.length !== 6) return; // no palette on this page: keep the defaults
+		(target as number[]).splice(0, 3, ...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+	};
+	take(PAPER, '--paper');
+	take(INK, '--ink');
+	take(ACCENT, '--c3');
+};
+
+if (typeof document !== 'undefined') {
+	syncTheme();
+	addEventListener('desktop:redraw', syncTheme);
+}
 
 export const CELL_PAPER = 0;
 export const CELL_INK = 1;

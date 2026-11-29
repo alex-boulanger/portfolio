@@ -2,7 +2,9 @@
 import { ClientRouter } from 'astro:transitions';
 import Field from '../components/Field.astro';
 import Header from '../components/Header.astro';
+import Meta from '../components/Meta.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { links as defaultLinks } from '../lib/links';
 
 interface Props {
 	title?: string;
@@ -14,62 +16,14 @@ interface Props {
 	updatedAt?: Date;
 }
 
-const defaultLinks = [
-	{ label: 'cv', href: 'https://cv.alex-boulanger.dev' },
-	{ label: 'github', href: 'https://github.com/alex-boulanger' },
-	{ label: 'linkedin', href: 'https://linkedin.com/in/alex-boulanger' },
-	{ label: 'instagram', href: 'https://www.instagram.com/alex_la_brioche' },
-];
-
-const {
-	title = 'alex boulanger',
-	description,
-	mode = 'default',
-	previewImage,
-	ogType = 'website',
-	publishedAt,
-	updatedAt,
-} = Astro.props;
-const defaultDescription =
-	'Full-stack developer. Six years building products end to end. Generative interfaces, healthcare, and web craft.';
-const metaDescription = description ?? defaultDescription;
-const site = Astro.site ?? new URL('https://alex-boulanger.dev');
-const canonicalUrl = new URL(Astro.url.pathname, site).toString();
-const previewImageUrl = new URL(previewImage?.src ?? '/og.png', site).toString();
-const previewImageAlt = previewImage?.alt ?? 'alex boulanger website preview';
-const previewImageWidth = previewImage?.width ?? 1200;
-const previewImageHeight = previewImage?.height ?? 630;
-
+const { mode = 'default', ...meta } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="en" data-page-mode={mode}>
 	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
+		<Meta {...meta} />
 		<meta name="color-scheme" content="dark" />
-		<title>{title}</title>
-		<meta name="description" content={metaDescription} />
-		<link rel="canonical" href={canonicalUrl} />
-		<meta property="og:type" content={ogType} />
-		<meta property="og:site_name" content="alex boulanger" />
-		<meta property="og:locale" content="en_US" />
-		<meta property="og:title" content={title} />
-		<meta property="og:description" content={metaDescription} />
-		<meta property="og:url" content={canonicalUrl} />
-		<meta property="og:image" content={previewImageUrl} />
-		<meta property="og:image:width" content={String(previewImageWidth)} />
-		<meta property="og:image:height" content={String(previewImageHeight)} />
-		<meta property="og:image:alt" content={previewImageAlt} />
-		{publishedAt && <meta property="article:published_time" content={publishedAt.toISOString()} />}
-		{updatedAt && <meta property="article:modified_time" content={updatedAt.toISOString()} />}
-		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={title} />
-		<meta name="twitter:description" content={metaDescription} />
-		<meta name="twitter:image" content={previewImageUrl} />
-		<meta name="twitter:image:alt" content={previewImageAlt} />
 		<ClientRouter />
 	</head>
 	<body data-page-mode={mode} data-field-static={mode === 'article' ? 'true' : undefined}>

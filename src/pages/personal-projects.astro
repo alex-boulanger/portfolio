@@ -1,14 +1,217 @@
 ---
 import { getCollection } from 'astro:content';
-import Base from '../layouts/Base.astro';
-import PersonalProjects from '../components/PersonalProjects.astro';
+import BubbleWrap from '../components/desktop/BubbleWrap.astro';
+import Page from '../components/desktop/Page.astro';
+import Paint from '../components/desktop/Paint.astro';
+import TypeApp from '../components/desktop/TypeApp.astro';
+import DesktopLayout from '../layouts/Desktop.astro';
 
 const projects = (await getCollection('personalProjects')).sort((a, b) => a.data.order - b.data.order);
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+const modulartype = projects.find((p) => p.id === 'modulartype');
 ---
 
-<Base
+<DesktopLayout
 	title="personal projects — alex boulanger"
 	description="Personal projects by Alex Boulanger: Modulartype, Serein Devices, Framefield, and generative pen plotting."
 >
-	<PersonalProjects projects={projects} />
-</Base>
+	<Page title="projects">
+		<ol class="projects">
+			{
+				projects.map((p) => (
+					<li class="project" aria-labelledby={`project-${p.id}`}>
+						<div class="info">
+							<h2 id={`project-${p.id}`} class:list={{ modular: p.id === 'modulartype' }}>
+								<a href={p.data.href}>{p.data.title}</a>
+							</h2>
+							<p class="desc">{p.body?.trim()}</p>
+							{p.data.tech.length > 0 && (
+								<ul class="tags pixel" aria-label="Built with">
+									{p.data.tech.map((t) => (
+										<li>{t.toLowerCase()}</li>
+									))}
+								</ul>
+							)}
+							<a class="button" href={p.data.href}>
+								{p.data.cta.toLowerCase()} {isExternal(p.data.href) ? '↗' : '→'}
+							</a>
+						</div>
+
+						<div class="media">
+							{p.data.media.length > 0 ? (
+								p.data.media.map((m, i) => (
+									<a class="frame" href={p.data.href} tabindex="-1">
+										<img
+											src={m.src}
+											alt={m.alt}
+											width={m.width}
+											height={m.height}
+											loading={i < 2 ? 'eager' : 'lazy'}
+											decoding="async"
+										/>
+									</a>
+								))
+							) : (
+								<a class="frame specimen" href={p.data.href} tabindex="-1" aria-hidden="true">
+									<span data-words="modular,type,alex,dots,hello">modular</span>
+								</a>
+							)}
+						</div>
+					</li>
+				))
+			}
+		</ol>
+		<Paint slot="widgets" x={0} y={0} />
+		{modulartype && <TypeApp slot="widgets" x={0} y={0} href={modulartype.data.href} />}
+		<BubbleWrap slot="widgets" x={0} y={0} />
+	</Page>
+</DesktopLayout>
+
+<style>
+	.projects {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.project {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		gap: clamp(18px, 3vw, 40px);
+		padding: clamp(18px, 3vw, 36px);
+	}
+
+	.project + .project {
+		border-top: 1px dotted var(--ink);
+	}
+
+	.info {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 14px;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: clamp(40px, 5.4vw, 72px);
+		font-weight: 500;
+		line-height: 0.9;
+		letter-spacing: -0.055em;
+	}
+
+	/* Modulartype is wide; set it smaller so it stays in its column */
+	h2.modular {
+		font-family: var(--modular);
+		font-size: clamp(32px, 3.6vw, 50px);
+		font-weight: 400;
+		letter-spacing: 0;
+		line-height: 1;
+	}
+
+	h2 a:hover,
+	h2 a:focus-visible {
+		background: var(--c1);
+		outline: none;
+	}
+
+	.desc {
+		max-width: 34ch;
+		font-size: 19px;
+		line-height: 1.25;
+		letter-spacing: -0.015em;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.tags li {
+		padding: 0 5px;
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 13px;
+	}
+
+	/* the work, in its real colours, framed like windows on a desk */
+	.media {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 12px;
+	}
+
+	.frame {
+		display: block;
+		flex: 0 1 auto;
+		padding: 4px;
+		background: var(--paper);
+		border: 1px solid var(--ink);
+		box-shadow: 4px 4px 0 var(--ink);
+		transition: translate 0.12s, box-shadow 0.12s;
+	}
+
+	.frame:hover {
+		translate: -2px -2px;
+		box-shadow: 6px 6px 0 var(--ink);
+	}
+
+	.frame img {
+		width: auto;
+		max-width: 100%;
+		height: clamp(140px, 17vw, 230px);
+		object-fit: cover;
+	}
+
+	.specimen {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		min-height: clamp(140px, 17vw, 230px);
+		background: var(--c1);
+		font-family: var(--modular);
+		font-size: clamp(48px, 7vw, 96px);
+	}
+
+	@media (max-width: 900px) {
+		.project {
+			grid-template-columns: 1fr;
+		}
+
+		.media {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			padding-bottom: 8px;
+			margin-right: calc(-1 * clamp(18px, 3vw, 36px));
+			scroll-snap-type: x proximity;
+		}
+
+		.frame {
+			flex: none;
+			scroll-snap-align: start;
+		}
+
+		.frame img {
+			height: 220px;
+			max-width: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.frame {
+			transition: none;
+		}
+	}
+</style>
+
+<script>
+	import { onPage } from '../lib/desktop/lifecycle';
+	import { cycleWords } from '../lib/desktop/toys';
+
+	onPage(() => document.querySelectorAll<HTMLElement>('[data-words]').forEach((el) => cycleWords(el)));
+</script>

@@ -1,6 +1,13 @@
 ---
+/*
+ * An article: a document window on the desktop wallpaper, titled with its
+ * file name. Prose sits in a readable column; figures and demos break out to
+ * the window's width.
+ */
 import type { CollectionEntry } from 'astro:content';
-import Base from './Base.astro';
+import Page from '../components/desktop/Page.astro';
+import Paint from '../components/desktop/Paint.astro';
+import DesktopLayout from './Desktop.astro';
 
 interface Props {
 	entry: CollectionEntry<'articles'>;
@@ -8,206 +15,288 @@ interface Props {
 
 const { entry } = Astro.props;
 const { title, description, publishedAt, updatedAt, hero } = entry.data;
-const date = publishedAt.toLocaleDateString('en-GB', {
-	day: '2-digit',
-	month: 'long',
-	year: 'numeric',
-});
+const date = publishedAt.toISOString().slice(0, 10);
 ---
 
-<Base
+<DesktopLayout
 	title={`${title} — alex boulanger`}
 	description={description}
-	mode="article"
 	ogType="article"
 	previewImage={{ src: hero.src, alt: hero.alt, width: hero.width, height: hero.height }}
 	publishedAt={publishedAt}
 	updatedAt={updatedAt}
 >
-	<article class="article-page">
-		<header class="article-header" data-field-shadow>
-			<a class="back" href="/writing">← writing</a>
-			<p class="meta"><time datetime={publishedAt.toISOString()}>{date}</time></p>
-			<h1>{title}</h1>
-			<p class="dek">{description}</p>
+	<Page title={`~/writing/${entry.id}.mdx`} closeHref="/writing" heading={false}>
+		<div class="article">
+			<header class="head">
+				<p class="meta pixel">
+					<a href="/writing">← writing</a>
+					<time datetime={publishedAt.toISOString()}>{date}</time>
+				</p>
+				<h1>{title}</h1>
+				<p class="dek">{description}</p>
+			</header>
+
 			<figure class="hero">
 				<img
 					src={hero.src}
 					srcset={hero.srcset}
-					sizes="(max-width: 900px) 100vw, 86rem"
+					sizes="(max-width: 1180px) 100vw, 1120px"
 					alt={hero.alt}
 					width={hero.width}
 					height={hero.height}
 					fetchpriority="high"
 					decoding="async"
 				/>
-				<figcaption>{hero.caption}</figcaption>
+				<figcaption class="pixel">{hero.caption}</figcaption>
 			</figure>
-		</header>
 
-		<div class="article-prose" data-field-shadow>
-			<slot />
+			<div class="prose">
+				<slot />
+			</div>
+
+			<footer class="end pixel">
+				<span>eof</span>
+				<a href="/writing">← back to ~/writing</a>
+			</footer>
 		</div>
-	</article>
-</Base>
+		<Paint slot="widgets" x={0} y={0} />
+	</Page>
+</DesktopLayout>
 
 <style>
-	.article-page {
-		position: relative;
-		z-index: 1;
-		width: 100%;
-		padding: clamp(1.25rem, 4vw, 4rem) clamp(1rem, 4vw, 3rem) clamp(5rem, 10vw, 9rem);
+	/* the demos were written for the old dark theme; these keep their variables
+	   pointing at the palette */
+	.article {
+		--fg: var(--ink);
+		--bg: var(--paper);
+		--rule: color-mix(in srgb, var(--ink) 30%, transparent);
+		--glitch: var(--c3);
+		--ease: cubic-bezier(0.16, 1, 0.3, 1);
+		--measure: 66ch;
+		--wide: min(58rem, 100cqi - 2 * var(--pad));
+		--pad: clamp(16px, 4vw, 48px);
+		container-type: inline-size;
+		padding-bottom: clamp(32px, 6vw, 72px);
 	}
 
-	.article-header {
-		width: min(100%, 86rem);
-		margin-inline: auto;
-	}
-
-	.back {
-		font-size: 0.6875rem;
-		letter-spacing: 0.13em;
-		text-transform: lowercase;
+	.head {
+		padding: clamp(24px, 5vw, 64px) var(--pad) clamp(20px, 3vw, 36px);
 	}
 
 	.meta {
-		margin: clamp(3rem, 8vw, 7rem) 0 1.25rem;
-		color: rgb(255 255 255 / 0.5);
-		font-size: 0.6875rem;
-		letter-spacing: 0.16em;
-		text-transform: lowercase;
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: clamp(24px, 5vw, 56px);
+	}
+
+	.meta a:hover,
+	.meta a:focus-visible {
+		background: var(--ink);
+		color: var(--paper);
+		outline: none;
 	}
 
 	h1 {
-		max-width: 12ch;
-		margin: 0;
-		font-size: clamp(3rem, 10vw, 9rem);
-		font-weight: 400;
+		max-width: 14ch;
+		margin: 0 0 0 -0.04em;
+		font-size: clamp(52px, 9vw, 128px);
+		font-weight: 500;
 		line-height: 0.86;
 		letter-spacing: -0.065em;
 		text-wrap: balance;
 	}
 
 	.dek {
-		max-width: 58ch;
-		margin: clamp(1.5rem, 4vw, 3rem) 0 clamp(2rem, 5vw, 4rem);
-		font-size: clamp(1rem, 1.3vw, 1.35rem);
-		line-height: 1.65;
-		letter-spacing: 0.01em;
+		max-width: 40ch;
+		margin-top: clamp(16px, 2.5vw, 28px);
+		font-size: clamp(20px, 1.8vw, 26px);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
 	}
 
-	.hero { margin: 0; }
-	.hero img { display: block; width: 100%; height: auto; background: #e9e5da; }
-	figcaption {
-		margin-top: 0.65rem;
-		color: rgb(255 255 255 / 0.52);
-		font-size: 0.6875rem;
-		line-height: 1.5;
+	/* the hero runs edge to edge of the window, between two rules */
+	.hero {
+		margin: 0;
+		border-block: 1px solid var(--ink);
 	}
 
-	.article-prose {
-		width: min(100%, 70ch);
-		margin: 0 auto;
-		font-size: clamp(0.9rem, 0.6vw + 0.75rem, 1.08rem);
-		line-height: 1.9;
-		letter-spacing: 0.015em;
-		text-shadow: 0 0 12px var(--bg);
-	}
-
-	.article-prose :global(h2) {
-		margin: clamp(4rem, 10vw, 7rem) 0 1.25rem;
-		font-size: clamp(1.8rem, 4vw, 3.2rem);
-		font-weight: 400;
-		line-height: 1.05;
-		letter-spacing: -0.045em;
-		text-wrap: balance;
-	}
-
-	.article-prose :global(h3) {
-		margin: 3rem 0 1rem;
-		font-size: 1rem;
-		font-weight: 400;
-		letter-spacing: 0.08em;
-		text-transform: lowercase;
-	}
-
-	.article-prose :global(p),
-	.article-prose :global(ul),
-	.article-prose :global(ol) { margin: 0 0 1.6em; }
-	.article-prose :global(li + li) { margin-top: 0.6em; }
-	.article-prose :global(strong) { font-weight: 600; }
-
-	.article-prose :global(a) {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.35em;
-		white-space: normal;
-	}
-
-	.article-prose :global(code) {
-		font: inherit;
-		color: rgb(255 255 255 / 0.76);
-	}
-
-	.article-prose :global(pre) {
-		margin: 2rem 0;
-		padding: 1.25rem;
-		overflow-x: auto;
-		border-block: 1px solid var(--rule);
-		background: rgb(10 10 10 / 0.78);
-		font-size: 0.82rem;
-		line-height: 1.7;
-		text-shadow: none;
-	}
-
-	.article-prose :global(blockquote) {
-		margin: 2.5rem 0;
-		padding: 1rem 1.25rem;
-		border-left: 2px solid var(--glitch);
-		background: rgb(0 0 255 / 0.08);
-		color: rgb(255 255 255 / 0.76);
-	}
-
-	.article-prose :global(blockquote p:last-child) { margin-bottom: 0; }
-
-	.article-prose :global(figure) {
-		width: min(92vw, 58rem);
-		margin: clamp(3rem, 8vw, 6rem) 50%;
-		transform: translateX(-50%);
-	}
-
-	.article-prose :global(.figure-pair) {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: clamp(0.75rem, 2vw, 1.5rem);
-	}
-
-	.article-prose :global(.figure-pair figcaption) { grid-column: 1 / -1; }
-
-	.article-prose :global(.circle-results) {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: clamp(0.5rem, 1.5vw, 1rem);
-	}
-
-	.article-prose :global(.circle-results figcaption) { grid-column: 1 / -1; }
-
-	.article-prose :global(figure img) {
+	.hero img {
 		display: block;
 		width: 100%;
 		height: auto;
-		background: #e9e5da;
 	}
 
-	.article-prose :global(figcaption) { margin-top: 0.75rem; }
-	.article-prose :global(hr) { margin: 5rem 0; border: 0; border-top: 1px solid var(--rule); }
+	.hero figcaption {
+		padding: 6px var(--pad);
+		border-top: 1px solid var(--ink);
+		font-size: 13px;
+	}
+
+	/* ---------- prose ---------- */
+	.prose {
+		max-width: calc(var(--measure) + 2 * var(--pad));
+		margin: 0 auto;
+		padding: clamp(28px, 5vw, 56px) var(--pad) 0;
+		font-size: clamp(17px, 1.25vw, 19px);
+		line-height: 1.6;
+		letter-spacing: -0.005em;
+		user-select: text;
+	}
+
+	.prose :global(h2) {
+		margin: clamp(48px, 8vw, 88px) 0 16px -0.03em;
+		font-size: clamp(32px, 4vw, 52px);
+		font-weight: 500;
+		line-height: 0.95;
+		letter-spacing: -0.05em;
+		text-wrap: balance;
+	}
+
+	.prose :global(h2:first-child) {
+		margin-top: 0;
+	}
+
+	.prose :global(h3) {
+		margin: 36px 0 12px;
+		font-family: var(--pixel);
+		font-size: 16px;
+		font-weight: 400;
+	}
+
+	.prose :global(p),
+	.prose :global(ul),
+	.prose :global(ol) {
+		margin: 0 0 1.1em;
+	}
+
+	.prose :global(li + li) {
+		margin-top: 0.4em;
+	}
+
+	.prose :global(strong) {
+		font-weight: 600;
+	}
+
+	.prose :global(a) {
+		background: linear-gradient(var(--c1), var(--c1)) 0 90% / 100% 0.35em no-repeat;
+	}
+
+	.prose :global(a:hover),
+	.prose :global(a:focus-visible) {
+		background-size: 100% 100%;
+		outline: none;
+	}
+
+	/* inline code: pixel font on a light tint */
+	.prose :global(:not(pre) > code) {
+		padding: 0 4px;
+		background: color-mix(in srgb, var(--c1) 60%, var(--paper));
+		font-family: var(--pixel);
+		font-size: 0.88em;
+	}
+
+	/* code blocks are little terminals, like the writing window */
+	.prose :global(pre) {
+		margin: 28px 0;
+		padding: 16px 18px;
+		overflow-x: auto;
+		background: var(--ink) !important;
+		color: var(--paper);
+		font-family: var(--pixel);
+		font-size: 14px;
+		line-height: 1.55;
+	}
+
+	.prose :global(pre code) {
+		font: inherit;
+	}
+
+	/* shiki colours tokens inline; flatten them to the palette */
+	.prose :global(pre span) {
+		color: inherit !important;
+	}
+
+	.prose :global(blockquote) {
+		margin: 32px 0;
+		padding: 12px 18px;
+		border-left: 4px solid var(--c3);
+		background: color-mix(in srgb, var(--c3) 14%, var(--paper));
+	}
+
+	.prose :global(blockquote p:last-child) {
+		margin-bottom: 0;
+	}
+
+	.prose :global(hr) {
+		margin: 56px 0;
+		border: 0;
+		border-top: 1px dotted var(--ink);
+	}
+
+	/* figures and demos break out of the text column to the window's width */
+	.prose :global(figure),
+	.prose :global(:is(.threshold-demo, .bayer-demo, .loop-demo, .circle-demo, .noise-demo)) {
+		width: var(--wide);
+		margin: clamp(32px, 6vw, 64px) 50%;
+		transform: translateX(-50%);
+	}
+
+	.prose :global(figure img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--ink);
+	}
+
+	.prose :global(figcaption) {
+		margin-top: 8px;
+		font-family: var(--pixel);
+		font-size: 13px;
+		line-height: 1.35;
+	}
+
+	.prose :global(.figure-pair) {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+	}
+
+	.prose :global(.circle-results) {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.prose :global(:is(.figure-pair, .circle-results) figcaption) {
+		grid-column: 1 / -1;
+	}
+
+	.end {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		max-width: calc(var(--measure) + 2 * var(--pad));
+		margin: clamp(48px, 8vw, 88px) auto 0;
+		padding: 10px var(--pad) 0;
+		border-top: 1px dotted var(--ink);
+	}
+
+	.end span {
+		opacity: 0.6;
+	}
+
+	.end a:hover,
+	.end a:focus-visible {
+		background: var(--ink);
+		color: var(--paper);
+		outline: none;
+	}
 
 	@media (max-width: 620px) {
-		.article-page { padding-inline: 0; }
-		.article-header > :not(.hero), .article-prose { padding-inline: 1rem; }
-		.article-prose :global(figure) { width: 100vw; }
-		.article-prose :global(.figure-pair),
-		.article-prose :global(.circle-results) { grid-template-columns: 1fr; }
-		.article-prose :global(figure figcaption) { padding-inline: 1rem; }
+		.prose :global(:is(.figure-pair, .circle-results)) {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

@@ -1,0 +1,532 @@
+---
+/*
+ * bryce.exe: random moody 90s 3D scenes, rendered progressively. Compact,
+ * it's a viewport with "new scene" and "expand". Expanded, a side panel
+ * holds the rest: save, artwork ratio, dither or smooth chrome, palette,
+ * parts to keep when rolling, and the last few finished scenes.
+ */
+import Window from './Window.astro';
+
+// mirrors PARTS in lib/desktop/bryce.ts (which can't load at build time)
+const parts = ['terrain', 'mood', 'objects'];
+
+interface Props {
+	x: number;
+	y: number;
+}
+
+const ratios = ['free', '1:1', '4:5', '3:2', '16:9', '9:16'];
+---
+
+<Window id="bryce" title="bryce.exe" x={Astro.props.x} y={Astro.props.y} width={330} zoomable>
+	<div class="bryce" data-bryce>
+		<div class="stage">
+			<div class="viewport" data-viewport>
+				<canvas data-view aria-label="A generated 3D scene. Drag to orbit the camera."></canvas>
+				<span class="hud pixel" data-hud aria-live="polite"></span>
+			</div>
+
+			<aside class="panel pixel" aria-label="Scene settings">
+				<div class="row">
+					<button type="button" class="button" data-new>new scene</button>
+					<button type="button" class="button" data-expand>shrink</button>
+				</div>
+				<p class="progress" data-progress></p>
+
+				<h3>artwork</h3>
+				<label class="row">
+					ratio
+					<select data-ratio>
+						{ratios.map((r) => <option value={r} selected={r === '4:5'}>{r}</option>)}
+					</select>
+				</label>
+				<button type="button" class="button" data-dither aria-pressed="true">dither: on</button>
+
+				<h3>palette</h3>
+				<button type="button" class="palette" data-palette-shuffle aria-label="Random palette" title="random palette">
+					<i style="background: var(--ink)"></i>
+					<i style="background: var(--c1)"></i>
+					<i style="background: var(--c2)"></i>
+					<i style="background: var(--c3)"></i>
+					<i style="background: var(--c4)"></i>
+				</button>
+
+				<h3>keep when rolling</h3>
+				<div class="row" role="group" aria-label="Keep these when rolling a new scene">
+					{parts.map((part) => <button type="button" class="button keep" data-keep={part} aria-pressed="false">{part}</button>)}
+				</div>
+
+				<h3>recent</h3>
+				<ol class="gallery" data-gallery aria-label="Recent scenes"></ol>
+
+				<button type="button" class="button save" data-save disabled>save png</button>
+			</aside>
+		</div>
+
+		<div class="tools">
+			<button type="button" class="button" data-new>new scene</button>
+			<button type="button" class="button" data-expand>expand</button>
+			<span class="progress pixel" data-progress></span>
+		</div>
+	</div>
+</Window>
+
+<style>
+	.bryce,
+	.stage {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* the render is letterboxed to its ratio inside this box */
+	.viewport {
+		position: relative;
+		display: grid;
+		place-items: center;
+		height: 200px;
+		overflow: hidden;
+		border-bottom: 1px solid var(--ink);
+		background: var(--ink);
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.viewport:active {
+		cursor: grabbing;
+	}
+
+	canvas {
+		display: block;
+	}
+
+	canvas.dithered {
+		image-rendering: pixelated;
+	}
+
+	.hud {
+		position: absolute;
+		left: 6px;
+		top: 6px;
+		padding: 0 5px;
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 12px;
+		pointer-events: none;
+	}
+
+	.button {
+		font-size: 13px;
+	}
+
+	.button:disabled {
+		opacity: 0.4;
+		pointer-events: none;
+	}
+
+	/* compact: just the essentials under the viewport */
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 8px;
+	}
+
+	.progress {
+		margin: 0;
+		font-size: 12px;
+		white-space: pre;
+	}
+
+	.tools .progress {
+		margin-left: auto;
+	}
+
+	/* the side panel only exists when expanded */
+	.panel {
+		display: none;
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	h3 {
+		margin: 14px 0 2px;
+		padding-top: 8px;
+		border-top: 1px dotted var(--ink);
+		font: inherit;
+		font-size: 12px;
+		opacity: 0.6;
+	}
+
+	select {
+		padding: 0 4px;
+		border: 1px solid var(--ink);
+		border-radius: 0;
+		background: var(--paper);
+		color: var(--ink);
+		font: inherit;
+	}
+
+	.keep[aria-pressed='true']::before {
+		content: '■ ';
+	}
+
+	.palette {
+		display: flex;
+		width: 100%;
+		padding: 3px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		box-shadow: 2px 2px 0 var(--ink);
+		cursor: pointer;
+	}
+
+	.palette i {
+		flex: 1;
+		height: 18px;
+	}
+
+	.palette:active {
+		translate: 2px 2px;
+		box-shadow: none;
+	}
+
+	.gallery {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.gallery:empty::before {
+		content: 'finished renders land here';
+		grid-column: 1 / -1;
+		font-size: 12px;
+		opacity: 0.6;
+	}
+
+	.gallery :global(button) {
+		display: block;
+		width: 100%;
+		padding: 0;
+		border: 1px solid var(--ink);
+		background: var(--ink);
+		cursor: pointer;
+	}
+
+	.gallery :global(button:hover),
+	.gallery :global(button:focus-visible),
+	.gallery :global(button[aria-current='true']) {
+		outline: 2px solid var(--ink);
+		outline-offset: 1px;
+	}
+
+	.gallery :global(img) {
+		display: block;
+		width: 100%;
+		aspect-ratio: 3 / 2;
+		object-fit: cover;
+		image-rendering: pixelated;
+	}
+
+	.save {
+		margin-top: 16px;
+		align-self: stretch;
+		text-align: center;
+	}
+
+	/* ---------- zoomed (Window sizes it): viewport plus side panel ---------- */
+	:global(#bryce.expanded) .bryce {
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	:global(#bryce.expanded) .stage {
+		flex: 1;
+		flex-direction: row;
+		min-height: 0;
+	}
+
+	:global(#bryce.expanded) .viewport {
+		flex: 1;
+		height: auto;
+		min-width: 0;
+		border-bottom: 0;
+		border-right: 1px solid var(--ink);
+	}
+
+	:global(#bryce.expanded) .panel {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		width: 220px;
+		padding: 10px;
+		overflow-y: auto;
+	}
+
+	:global(#bryce.expanded) .tools {
+		display: none;
+	}
+
+	@media (max-width: 900px) {
+		:global(#bryce.expanded) .stage {
+			flex-direction: column;
+		}
+
+		:global(#bryce.expanded) .viewport {
+			border-right: 0;
+			border-bottom: 1px solid var(--ink);
+		}
+
+		:global(#bryce.expanded) .panel {
+			width: auto;
+			max-height: 45%;
+		}
+	}
+</style>
+
+<script>
+	import { makeScene, PARTS, randomSeed, render, sceneId, type Camera, type Scene, type Seeds } from '../../lib/desktop/bryce';
+	import { onPage, pageSignal } from '../../lib/desktop/lifecycle';
+	import { currentPalette, PALETTES, REDRAW, setPalette } from '../../lib/desktop/palette';
+	import { toggleZoom, ZOOMED } from '../../lib/desktop/windows';
+
+	// CSS pixels per rendered pixel in the viewport: chunky, and quick
+	const CELL = 2;
+	// exports: the long side in pixels (4:5 comes out 1080×1350, Instagram's
+	// feed size); dithered ones render at a third and scale up crisp
+	const EXPORT_LONG = 1350;
+	const DITHER_SCALE = 3;
+	// smooth exports take AA×AA rays per pixel
+	const AA = 2;
+	const GALLERY = 8;
+	// what each mood is called once it's rendered in Bryce colours
+	const BRYCE_NAMES: Record<string, string> = { dusk: 'sunset', night: 'night', haze: 'classic', toxic: 'alien' };
+
+	const ratioOf = (id: string, fallback: number) => {
+		if (id === 'free') return fallback;
+		const [w, h] = id.split(':').map(Number);
+		return w / h;
+	};
+
+	onPage(() => {
+		const root = document.querySelector<HTMLElement>('[data-bryce]');
+		if (!root) return;
+		const win = root.closest<HTMLElement>('[data-win]')!;
+		const viewport = root.querySelector<HTMLElement>('[data-viewport]')!;
+		const canvas = root.querySelector<HTMLCanvasElement>('[data-view]')!;
+		const hud = root.querySelector<HTMLElement>('[data-hud]')!;
+		const progresses = [...root.querySelectorAll<HTMLElement>('[data-progress]')];
+		const save = root.querySelector<HTMLButtonElement>('[data-save]')!;
+		const ratioSelect = root.querySelector<HTMLSelectElement>('[data-ratio]')!;
+		const ditherButton = root.querySelector<HTMLButtonElement>('[data-dither]')!;
+		const keeps = [...root.querySelectorAll<HTMLButtonElement>('[data-keep]')];
+		const gallery = root.querySelector<HTMLElement>('[data-gallery]')!;
+		const signal = pageSignal();
+
+		let scene: Scene;
+		let camera: Camera;
+		let dither = true;
+		let cancel = () => {};
+		let exporting = false;
+
+		const status = (text: string) => progresses.forEach((p) => (p.textContent = text));
+		const ratio = () => ratioOf(ratioSelect.value, viewport.clientWidth / viewport.clientHeight);
+
+		// fit the ratio inside the viewport, letterboxed on ink
+		const fit = () => {
+			const bw = viewport.clientWidth, bh = viewport.clientHeight, r = ratio();
+			const [cw, ch] = bw / bh > r ? [bh * r, bh] : [bw, bw / r];
+			canvas.style.width = `${Math.floor(cw)}px`;
+			canvas.style.height = `${Math.floor(ch)}px`;
+			canvas.width = Math.max(20, Math.floor(cw / CELL));
+			canvas.height = Math.max(20, Math.floor(ch / CELL));
+			canvas.classList.toggle('dithered', dither);
+		};
+
+		const bar = (f: number) => '▮'.repeat(Math.round(f * 6)).padEnd(6, '▯');
+		const go = (passes?: number[]) => {
+			if (exporting) return;
+			cancel();
+			fit();
+			save.disabled = true;
+			cancel = render(canvas, scene, camera, {
+				passes,
+				dither,
+				onProgress: (pass, of, f) => status(`pass ${pass}/${of} ${bar(f)}`),
+				onDone: () => {
+					if (passes) return; // a drag preview, not a finished render
+					status('done');
+					save.disabled = false;
+					remember();
+				},
+			});
+		};
+
+		// dithered scenes use the palette; smooth ones get Bryce colours
+		const build = (seeds: Seeds) => makeScene(seeds, dither ? 'palette' : 'bryce');
+		const label = () => `#${sceneId(scene.seeds)} · ${dither ? scene.mood : BRYCE_NAMES[scene.mood]} ${scene.terrain}`;
+		const show = (seeds: Seeds, cam?: Camera) => {
+			scene = build(seeds);
+			camera = cam ? { ...cam } : { yaw: scene.yaw, pitch: scene.pitch, dist: scene.dist };
+			hud.textContent = label();
+			go();
+		};
+		const setDither = (on: boolean) => {
+			dither = on;
+			ditherButton.setAttribute('aria-pressed', String(dither));
+			ditherButton.textContent = `dither: ${dither ? 'on' : 'off'}`;
+		};
+
+		// new scene: reroll every part that isn't kept
+		const kept = (part: (typeof PARTS)[number]) => keeps.find((k) => k.dataset.keep === part)!.getAttribute('aria-pressed') === 'true';
+		const fresh = () => {
+			const seeds = Object.fromEntries(PARTS.map((p) => [p, scene && kept(p) ? scene.seeds[p] : randomSeed()])) as Seeds;
+			// keeping the objects keeps their framing too
+			show(seeds, scene && kept('objects') ? camera : undefined);
+		};
+		keeps.forEach((k) => k.addEventListener('click', () => k.setAttribute('aria-pressed', String(k.getAttribute('aria-pressed') !== 'true'))));
+
+		// ---- gallery: finished renders, newest first; click one to bring it back
+		type Shot = { seeds: Seeds; camera: Camera; dither: boolean; src: string };
+		let shots: Shot[] = [];
+		const same = (a: Shot, seeds: Seeds, cam: Camera) =>
+			sceneId(a.seeds) === sceneId(seeds) && a.camera.yaw === cam.yaw && a.camera.pitch === cam.pitch && a.dither === dither;
+		const drawGallery = () => {
+			gallery.replaceChildren(
+				...shots.map((shot) => {
+					const li = document.createElement('li');
+					const b = document.createElement('button');
+					b.type = 'button';
+					b.setAttribute('aria-label', `Scene ${sceneId(shot.seeds)}`);
+					b.setAttribute('aria-current', String(same(shot, scene.seeds, camera)));
+					const img = document.createElement('img');
+					img.src = shot.src;
+					img.alt = '';
+					b.append(img);
+					b.addEventListener('click', () => {
+						setDither(shot.dither);
+						show(shot.seeds, shot.camera);
+					});
+					li.append(b);
+					return li;
+				})
+			);
+		};
+		const remember = () => {
+			const existing = shots.findIndex((s) => same(s, scene.seeds, camera));
+			if (existing >= 0) shots[existing].src = canvas.toDataURL();
+			else shots = [{ seeds: scene.seeds, camera: { ...camera }, dither, src: canvas.toDataURL() }, ...shots].slice(0, GALLERY);
+			drawGallery();
+		};
+
+		root.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', fresh));
+		ratioSelect.addEventListener('change', () => go());
+		ditherButton.addEventListener('click', () => {
+			setDither(!dither);
+			// same scene, other colours: palette for the dither, Bryce for smooth
+			show(scene.seeds, camera);
+		});
+		// the same palette roll as Paint: the whole site re-inks, the scene included
+		root.querySelector('[data-palette-shuffle]')!.addEventListener('click', () => {
+			const others = PALETTES.filter((p) => p.id !== currentPalette());
+			setPalette(others[(Math.random() * others.length) | 0].id);
+		});
+
+		// ---- drag to orbit: coarse preview while dragging, full render on release
+		let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
+		viewport.addEventListener('pointerdown', (e) => {
+			if (exporting) return;
+			viewport.setPointerCapture(e.pointerId);
+			drag = { x: e.clientX, y: e.clientY, yaw: camera.yaw, pitch: camera.pitch };
+		});
+		viewport.addEventListener('pointermove', (e) => {
+			if (!drag) return;
+			camera.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+			camera.pitch = Math.max(0.02, Math.min(1.1, drag.pitch + (e.clientY - drag.y) * 0.006));
+			go([8]);
+		});
+		const drop = () => {
+			if (!drag) return;
+			drag = null;
+			go();
+		};
+		viewport.addEventListener('pointerup', drop);
+		viewport.addEventListener('pointercancel', drop);
+
+		// ---- expand / shrink: the same as the window's zoom box
+		win.addEventListener(ZOOMED, () => requestAnimationFrame(() => go()));
+		root.querySelectorAll('[data-expand]').forEach((b) => b.addEventListener('click', () => toggleZoom(win)));
+		addEventListener(
+			'keydown',
+			(e) => {
+				if (e.key === 'Escape' && win.classList.contains('expanded')) toggleZoom(win, false);
+			},
+			{ signal }
+		);
+		// trashing it while zoomed also brings it back to size
+		new MutationObserver(() => {
+			if (win.hidden && win.classList.contains('expanded')) toggleZoom(win, false);
+		}).observe(win, { attributes: true, attributeFilter: ['hidden'] });
+
+		// ---- save: re-render at export size in the chosen ratio and mode
+		save.addEventListener('click', () => {
+			const r = ratio();
+			const long = dither ? Math.round(EXPORT_LONG / DITHER_SCALE) : EXPORT_LONG;
+			const off = document.createElement('canvas');
+			[off.width, off.height] = r >= 1 ? [long, Math.round(long / r)] : [Math.round(long * r), long];
+			exporting = true;
+			save.disabled = true;
+			const stopExport = render(off, scene, camera, {
+				passes: [1],
+				dither,
+				aa: dither ? 1 : AA,
+				onProgress: (_, __, f) => status(`saving ${bar(f)}`),
+				onDone: () => {
+					exporting = false;
+					let out = off;
+					if (dither) {
+						out = document.createElement('canvas');
+						out.width = off.width * DITHER_SCALE;
+						out.height = off.height * DITHER_SCALE;
+						const ctx = out.getContext('2d')!;
+						ctx.imageSmoothingEnabled = false;
+						ctx.drawImage(off, 0, 0, out.width, out.height);
+					}
+					out.toBlob((blob) => {
+						status('saved');
+						save.disabled = false;
+						if (!blob) return;
+						const a = document.createElement('a');
+						a.href = URL.createObjectURL(blob);
+						a.download = `bryce-${sceneId(scene.seeds)}-${ratioSelect.value.replace(':', 'x')}${dither ? '' : '-smooth'}.png`;
+						a.click();
+						setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+					}, 'image/png');
+				},
+			});
+			signal.addEventListener('abort', stopExport, { once: true });
+		});
+
+		// a new palette re-inks the scene, so its colours are rebuilt too
+		addEventListener(
+			REDRAW,
+			() => {
+				scene = build(scene.seeds);
+				go();
+			},
+			{ signal }
+		);
+		signal.addEventListener('abort', () => cancel(), { once: true });
+
+		fresh();
+	});
+</script>

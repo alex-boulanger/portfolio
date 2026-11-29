@@ -1,0 +1,115 @@
+---
+/*
+ * about.txt: the intro from src/content/landing/home.md, as an editable
+ * note. Visitors' edits stay in their own browser; "revert" brings the
+ * original back.
+ */
+import Window from './Window.astro';
+
+interface Props {
+	x: number;
+	y: number;
+	text: string;
+}
+
+const { x, y, text } = Astro.props;
+---
+
+<Window id="about" title="about.txt" x={x} y={y} width={440} zoomable>
+	<div class="note-wrap" data-note-wrap>
+		<textarea class="note" data-note spellcheck="false" aria-label="About Alex, editable" rows={text.split('\n').length + 1}>{text}</textarea>
+		<p class="status pixel">
+			<span data-note-state>your edits stay in your browser</span>
+			<button type="button" class="button" data-revert hidden>revert</button>
+		</p>
+	</div>
+</Window>
+
+<style>
+	.note-wrap {
+		display: grid;
+	}
+
+	.note {
+		display: block;
+		width: 100%;
+		min-height: 9lh;
+		field-sizing: content;
+		padding: 6px 12px 10px;
+		border: 0;
+		/* ruled paper, one rule per line of text */
+		background:
+			repeating-linear-gradient(transparent 0 calc(1lh - 1px), color-mix(in srgb, var(--ink) 16%, transparent) calc(1lh - 1px) 1lh) 0 6px,
+			var(--paper);
+		color: var(--ink);
+		font: 400 25px/1.3 var(--pixel);
+		resize: none;
+	}
+
+	.note:focus {
+		outline: none;
+		background-color: color-mix(in srgb, var(--c1) 22%, var(--paper));
+	}
+
+	.status {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		min-height: 26px;
+		padding: 2px 8px;
+		border-top: 1px solid var(--ink);
+		font-size: 13px;
+	}
+
+	.status span {
+		opacity: 0.6;
+	}
+
+	@media (max-width: 900px) {
+		.note {
+			font-size: 22px;
+		}
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+
+	const KEY = 'about-note';
+	onPage(() => {
+		const note = document.querySelector<HTMLTextAreaElement>('[data-note]');
+		const revert = document.querySelector<HTMLButtonElement>('[data-revert]');
+		if (!note || !revert) return;
+		const original = note.defaultValue;
+
+		const sync = () => (revert.hidden = note.value === original);
+		try {
+			const saved = localStorage.getItem(KEY);
+			if (saved !== null) note.value = saved;
+		} catch {
+			// starts from the original
+		}
+		sync();
+
+		note.addEventListener('input', () => {
+			try {
+				if (note.value === original) localStorage.removeItem(KEY);
+				else localStorage.setItem(KEY, note.value);
+			} catch {
+				// kept until the page closes
+			}
+			sync();
+		});
+		revert.addEventListener('click', () => {
+			note.value = original;
+			try {
+				localStorage.removeItem(KEY);
+			} catch {
+				// nothing saved
+			}
+			sync();
+			note.focus();
+		});
+	});
+</script>

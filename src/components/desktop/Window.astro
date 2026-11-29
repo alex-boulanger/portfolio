@@ -1,0 +1,128 @@
+---
+/*
+ * A desktop window. Positioned in % of the screen on desktop, stacked on
+ * phones. The title bar is the drag handle, with a close box on the left and
+ * collapse (and, for `zoomable` windows, zoom) boxes on the right. Anything
+ * with `data-opens={id}` reopens it.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'section'> {
+	id: string;
+	title: string;
+	x: number;
+	y: number;
+	width?: number;
+	closed?: boolean;
+	/** Gets a zoom box that toggles a large, fixed size. */
+	zoomable?: boolean;
+}
+
+const { id, title, x, y, width, closed = false, zoomable = false, class: className, ...rest } = Astro.props;
+const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Boolean).join('; ');
+---
+
+<section id={id} class:list={['window', className]} style={style} data-win hidden={closed} aria-labelledby={`${id}-title`} {...rest}>
+	<div class="bar pixel" data-drag>
+		<button type="button" class="box" data-close aria-label={`Close ${title}`}></button>
+		<h2 id={`${id}-title`}>{title}</h2>
+		<span class="box-group">
+			<button type="button" class="box box--collapse" data-collapse aria-label={`Roll up ${title}`} aria-pressed="false"></button>
+			{zoomable && <button type="button" class="box box--zoom" data-zoom aria-label={`Zoom ${title}`} aria-pressed="false" />}
+		</span>
+	</div>
+	<slot />
+</section>
+
+<style>
+	.window {
+		position: absolute;
+		left: var(--x);
+		top: var(--y);
+		width: var(--w, auto);
+		z-index: 6;
+		background: var(--paper);
+		border: 1px solid var(--ink);
+		box-shadow:
+			0 0 0 2px var(--paper),
+			0 0 0 3px var(--ink);
+		translate: var(--dx, 0px) var(--dy, 0px);
+	}
+
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 1px 6px 2px;
+		background: var(--ink);
+		color: var(--paper);
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+	}
+
+	h2 {
+		margin: 0;
+		font: inherit;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.window:global(.dragging),
+	.window:global(.dragging) .bar {
+		cursor: grabbing;
+	}
+
+	.window:global(.shaded) > :not(.bar) {
+		display: none;
+	}
+
+	/* zoomed: the window takes over most of the desktop, and still drags */
+	.window:global(.expanded) {
+		position: fixed;
+		inset: 46px 110px 24px 24px;
+		width: auto;
+		z-index: 6000 !important;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.window:global(.expanded) > :not(.bar) {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+	}
+
+	/* opening: stepped zoom rects from the centre out */
+	.window:global(.opening) {
+		animation: open 0.32s steps(5) both;
+	}
+
+	@keyframes open {
+		from {
+			clip-path: inset(48%);
+		}
+		to {
+			clip-path: inset(-6px);
+		}
+	}
+
+	@media (max-width: 900px) {
+		.window:global(.expanded) {
+			inset: 34px 8px 8px;
+		}
+
+		.window {
+			position: relative;
+			left: auto;
+			top: auto;
+			width: auto;
+			translate: none;
+		}
+
+		.bar {
+			cursor: auto;
+		}
+	}
+</style>

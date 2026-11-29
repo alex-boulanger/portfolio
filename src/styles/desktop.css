@@ -1,0 +1,229 @@
+@import '@fontsource/familjen-grotesk/500.css';
+@import '@fontsource/dotgothic16/latin-400.css';
+
+@font-face {
+	font-family: 'Modulartype';
+	src: url('/modulartype-assets/modular-type.otf') format('opentype');
+	font-display: swap;
+}
+
+/* ---------- palettes ----------
+   Each palette is paper, ink and four inks. The hues clash on purpose, then
+   everything is pulled toward one shared cast colour (in OKLab) and faded
+   toward the paper — that cast is what holds each one together, and c3 is
+   the one ink that refuses it: opposed to the cast, barely faded. The ink is
+   a tinted dark, never black. c1 stays legible on ink (terminal, counters)
+   and ink stays legible on paper.
+   [data-palette] works on <html> and on any element, so the paint app's
+   swatches preview themselves. */
+:root,
+[data-palette='pond'] {
+	--paper: #e8dbde;
+	--ink: #25364f;
+	--c1: #cec674;
+	--c2: #ca9da8;
+	--c3: #4171ef;
+	--c4: #bb855e;
+}
+[data-palette='bruise'] {
+	--paper: #e2e4d8;
+	--ink: #412c23;
+	--c1: #bbc386;
+	--c2: #ce9ba3;
+	--c3: #ef8345;
+	--c4: #c3a681;
+}
+[data-palette='rust-bath'] {
+	--paper: #dfe1e1;
+	--ink: #293f3d;
+	--c1: #b2bfc4;
+	--c2: #d98189;
+	--c3: #50b07d;
+	--c4: #9381ab;
+}
+[data-palette='ward'] {
+	--paper: #eae4dc;
+	--ink: #542c3d;
+	--c1: #ddc3af;
+	--c2: #c3c488;
+	--c3: #f76351;
+	--c4: #7fa6c4;
+}
+[data-palette='tea-stain'] {
+	--paper: #e3e7e8;
+	--ink: #333762;
+	--c1: #ddd082;
+	--c2: #accbb0;
+	--c3: #f9586e;
+	--c4: #b59fc7;
+}
+[data-palette='aquarium'] {
+	--paper: #e7e3d4;
+	--ink: #423029;
+	--c1: #caafbd;
+	--c2: #c4bf87;
+	--c3: #ee6845;
+	--c4: #8bbd84;
+}
+[data-palette='nicotine'] {
+	--paper: #e7e3e5;
+	--ink: #364426;
+	--c1: #c0d4cd;
+	--c2: #e4a3a8;
+	--c3: #4d74f0;
+	--c4: #d09065;
+}
+[data-palette='sunburn'] {
+	--paper: #eae8e0;
+	--ink: #31364a;
+	--c1: #e5d790;
+	--c2: #a4b6c6;
+	--c3: #e154a0;
+	--c4: #94af89;
+}
+[data-palette='mildew'] {
+	--paper: #e7dee4;
+	--ink: #432e47;
+	--c1: #ddc896;
+	--c2: #a9a8c8;
+	--c3: #96d841;
+	--c4: #81b8a8;
+}
+[data-palette='dial-tone'] {
+	--paper: #eae2d4;
+	--ink: #4b3824;
+	--c1: #d5c485;
+	--c2: #da9ca1;
+	--c3: #44ab7b;
+	--c4: #b9a3d2;
+}
+
+:root {
+	--gutter: clamp(14px, 2vw, 28px);
+	--sans: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif;
+	--pixel: 'DotGothic16', ui-monospace, Menlo, monospace;
+	--modular: 'Modulartype', var(--sans);
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+}
+
+body {
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--sans);
+	font-weight: 500;
+	-webkit-font-smoothing: antialiased;
+	overflow-x: clip;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+p {
+	margin: 0;
+}
+
+img {
+	display: block;
+	max-width: 100%;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+::selection {
+	background: var(--ink);
+	color: var(--c1);
+}
+
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.pixel {
+	font-family: var(--pixel);
+	font-weight: 400;
+	font-size: 15px;
+	line-height: 1.25;
+}
+
+.button {
+	display: inline-block;
+	padding: 0 7px 1px;
+	border: 1px solid var(--ink);
+	box-shadow: 2px 2px 0 var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: 400 15px/1.25 var(--pixel);
+	cursor: pointer;
+}
+.button:hover,
+.button:focus-visible,
+.button[aria-pressed='true'],
+.button[aria-checked='true'] {
+	background: var(--ink);
+	color: var(--paper);
+	outline: none;
+}
+.button:active {
+	translate: 2px 2px;
+	box-shadow: none;
+}
+
+/* ---------- title bar boxes, classic Mac style ----------
+   close on the left; collapse (roll up) and zoom on the right */
+.box {
+	flex: none;
+	position: relative;
+	width: 11px;
+	height: 11px;
+	padding: 0;
+	border: 1px solid var(--paper);
+	background: var(--ink);
+	color: var(--paper);
+	cursor: pointer;
+}
+.box:hover,
+.box:focus-visible {
+	background: var(--paper);
+	color: var(--ink);
+	outline: none;
+}
+.box--collapse::after {
+	content: '';
+	position: absolute;
+	left: 1px;
+	right: 1px;
+	top: 3px;
+	height: 3px;
+	border-block: 1px solid currentColor;
+}
+.box--zoom::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 5px;
+	height: 5px;
+	border: 1px solid currentColor;
+	border-width: 0 1px 1px 0;
+}
+.box-group {
+	display: flex;
+	gap: 4px;
+	margin-left: auto;
+}

@@ -1,0 +1,35 @@
+---
+/*
+ * The riso wallpaper behind every desktop page. Persisted across client-side
+ * navigation, so it keeps drifting instead of restarting on each page.
+ */
+---
+
+<div class="backdrop" data-backdrop aria-hidden="true" transition:persist="wallpaper">
+	<canvas class="wallpaper" data-wallpaper></canvas>
+</div>
+
+<style>
+	.backdrop {
+		position: fixed;
+		inset: 26px 0 0;
+		z-index: 0;
+		pointer-events: none;
+	}
+
+	.wallpaper {
+		display: block;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+	}
+</style>
+
+<script>
+	import { every } from '../../lib/desktop/loop';
+	import { wallpaper } from '../../lib/desktop/wallpaper';
+
+	// runs once per visit; the persisted element outlives every page swap
+	const backdrop = document.querySelector<HTMLElement>('[data-backdrop]')!;
+	every(backdrop, 15, wallpaper(backdrop.querySelector('[data-wallpaper]')!, backdrop));
+</script>

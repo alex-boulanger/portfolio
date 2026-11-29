@@ -1,0 +1,163 @@
+---
+/*
+ * Paint: three dither patterns (each icon drawn in its own pattern) and one
+ * button that throws the whole site into a random palette. No colour picker,
+ * on purpose.
+ */
+import Window from './Window.astro';
+import { DEFAULT_PATTERN, PATTERNS } from '../../lib/desktop/patterns';
+
+interface Props {
+	x: number;
+	y: number;
+}
+---
+
+<Window id="paint" title="paint" x={Astro.props.x} y={Astro.props.y}>
+	<div class="paint">
+		<div class="tools" role="radiogroup" aria-label="Dither pattern">
+			{
+				PATTERNS.map((p) => (
+					<button
+						type="button"
+						class="tool"
+						role="radio"
+						aria-checked={p.id === DEFAULT_PATTERN ? 'true' : 'false'}
+						aria-label={p.name}
+						title={p.name}
+						data-pattern={p.id}
+					>
+						<canvas class="icon" data-icon-pattern={p.id} aria-hidden="true" />
+					</button>
+				))
+			}
+		</div>
+
+		<button type="button" class="palette" data-shuffle aria-label="Random palette" title="random palette">
+			<i style="background: var(--ink)"></i>
+			<i style="background: var(--c1)"></i>
+			<i style="background: var(--c2)"></i>
+			<i style="background: var(--c3)"></i>
+			<i style="background: var(--c4)"></i>
+		</button>
+	</div>
+</Window>
+
+<style>
+	.paint {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px;
+	}
+
+	.tools {
+		display: flex;
+		gap: 2px;
+	}
+
+	.tool {
+		width: 28px;
+		height: 28px;
+		padding: 2px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		box-shadow:
+			inset 1px 1px 0 var(--paper),
+			inset -1px -1px 0 color-mix(in srgb, var(--ink) 40%, var(--paper));
+		cursor: pointer;
+	}
+
+	.tool:hover,
+	.tool:focus-visible {
+		outline: 1px dashed var(--ink);
+		outline-offset: 1px;
+	}
+
+	.tool[aria-checked='true'] {
+		background: var(--ink);
+		box-shadow: none;
+	}
+
+	.icon {
+		display: block;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+	}
+
+	.palette {
+		display: flex;
+		width: 90px;
+		padding: 3px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		box-shadow: 2px 2px 0 var(--ink);
+		cursor: pointer;
+	}
+
+	.palette:hover,
+	.palette:focus-visible {
+		outline: 1px dashed var(--ink);
+		outline-offset: 3px;
+	}
+
+	.palette:active {
+		translate: 2px 2px;
+		box-shadow: none;
+	}
+
+	.palette i {
+		flex: 1;
+		height: 20px;
+	}
+</style>
+
+<script>
+	import { currentPattern, inks, setPattern } from '../../lib/desktop/dither';
+	import { onPage, pageSignal } from '../../lib/desktop/lifecycle';
+	import { currentPalette, PALETTES, REDRAW, setPalette } from '../../lib/desktop/palette';
+	import { thresholdTable, type Pattern } from '../../lib/desktop/patterns';
+
+	// each tool icon is a little ramp dithered in its own pattern
+	const ICON = 12;
+	const drawIcon = (canvas: HTMLCanvasElement) => {
+		const { size, table } = thresholdTable(canvas.dataset.iconPattern as Pattern);
+		const selected = canvas.closest('[aria-checked="true"]');
+		const [on, off] = selected ? [inks.c1, inks.ink] : [inks.ink, inks.paper];
+		canvas.width = ICON;
+		canvas.height = ICON;
+		const ctx = canvas.getContext('2d')!;
+		const image = ctx.createImageData(ICON, ICON);
+		for (let y = 0; y < ICON; y++)
+			for (let x = 0; x < ICON; x++) {
+				const v = (x + y) / (2 * (ICON - 1));
+				image.data.set([...(v > table[(y % size) * size + (x % size)] ? on : off), 255], (y * ICON + x) * 4);
+			}
+		ctx.putImageData(image, 0, 0);
+	};
+
+	onPage(() => {
+		const root = document.querySelector<HTMLElement>('.paint');
+		if (!root) return;
+		const icons = [...root.querySelectorAll<HTMLCanvasElement>('[data-icon-pattern]')];
+		const drawIcons = () => icons.forEach(drawIcon);
+
+		// the pattern is global and outlives the page, so mark the active one
+		const tools = root.querySelectorAll<HTMLButtonElement>('[data-pattern]');
+		tools.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pattern === currentPattern())));
+		tools.forEach((button) =>
+			button.addEventListener('click', () => {
+				tools.forEach((b) => b.setAttribute('aria-checked', String(b === button)));
+				setPattern(button.dataset.pattern as Pattern);
+			})
+		);
+		addEventListener(REDRAW, drawIcons, { signal: pageSignal() });
+		drawIcons();
+
+		root.querySelector('[data-shuffle]')!.addEventListener('click', () => {
+			const others = PALETTES.filter((p) => p.id !== currentPalette());
+			setPalette(others[(Math.random() * others.length) | 0].id);
+		});
+	});
+</script>

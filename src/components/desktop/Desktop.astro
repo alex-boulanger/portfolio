@@ -1,0 +1,320 @@
+---
+/*
+ * The home page: a desktop. The name printed across the bottom of the
+ * wallpaper (from the layout), a pile of small apps, a projects folder and a
+ * trash. On phones the windows stack.
+ */
+import { getCollection, getEntry } from 'astro:content';
+import BubbleWrap from './BubbleWrap.astro';
+import Bryce from './Bryce.astro';
+import Defrag from './Defrag.astro';
+import Folder from './Folder.astro';
+import Minesweeper from './Minesweeper.astro';
+import Notepad from './Notepad.astro';
+import Paint from './Paint.astro';
+import ScratchCard from './ScratchCard.astro';
+import Trash from './Trash.astro';
+import TypeApp from './TypeApp.astro';
+import Window from './Window.astro';
+import { links } from '../../lib/links';
+
+const about = await getEntry('landing', 'home');
+if (!about) throw new Error('Missing landing content');
+// the note is plain text: drop markdown link syntax and hard-break backslashes
+const aboutText = (about.body ?? '').trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\\$/gm, '');
+
+const projects = (await getCollection('personalProjects')).sort((a, b) => a.data.order - b.data.order);
+const articles = (await getCollection('articles', ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf()
+);
+const modulartype = projects.find((p) => p.id === 'modulartype');
+
+const icons = [
+	...links.map((l) => ({ ...l, kind: 'link', opens: undefined })),
+	{ label: 'projects', href: '/personal-projects', kind: 'folder', opens: 'projects' },
+	{ label: 'writing', href: '/writing', kind: 'folder', opens: 'writing' },
+];
+---
+
+
+<main class="screen" data-screen>
+
+	<h1 class="name">alex boulanger</h1>
+	<p class="name name--negative" data-negative aria-hidden="true">alex boulanger</p>
+
+	<ul class="icons" aria-label="Links">
+		{
+			icons.map((i) => (
+				<li>
+					<a href={i.href} data-icon data-opens={i.opens}>
+						<span class:list={['icon', `icon--${i.kind}`]} aria-hidden="true" />
+						<span class="label pixel">{i.label}</span>
+					</a>
+				</li>
+			))
+		}
+	</ul>
+
+	<Window id="writing" title="writing" x={58} y={40} width={360} zoomable>
+		<div class="terminal pixel" data-terminal>
+			<p><span class="prompt">$</span> <span data-typed="ls ~/writing"></span></p>
+			<ol>
+				{
+					articles.map((a) => (
+						<li>
+							<a href={`/writing/${a.id}`}>
+								<time datetime={a.data.publishedAt.toISOString()}>{a.data.publishedAt.toISOString().slice(0, 10)}</time>{' '}
+								{a.data.title.toLowerCase()}
+							</a>
+						</li>
+					))
+				}
+			</ol>
+			<p><span class="prompt">$</span> <span class="cursor">█</span></p>
+		</div>
+	</Window>
+
+	<Notepad x={2} y={5} text={aboutText} />
+	<Minesweeper x={33} y={7} />
+	{modulartype && <TypeApp x={50} y={4} href={modulartype.data.href} />}
+	<ScratchCard x={40} y={32} />
+	<BubbleWrap x={14} y={60} />
+	<Defrag x={24} y={50} />
+	<Paint x={70} y={5} />
+	<Bryce x={66} y={57} />
+
+	<Folder
+		id="projects"
+		title="projects"
+		x={36}
+		y={28}
+		items={projects.map((p) => ({ label: p.data.title.toLowerCase(), href: p.data.href }))}
+	/>
+
+	<Trash />
+</main>
+
+<style>
+	.screen {
+		position: relative;
+		height: calc(100dvh - 26px);
+		min-height: 640px;
+		/* clip, not hidden: focusing a field must never scroll the desktop itself */
+		overflow: clip;
+		user-select: none;
+	}
+
+	.name {
+		position: absolute;
+		left: calc(var(--gutter) * 0.6);
+		bottom: -0.05em;
+		z-index: 2;
+		margin: 0;
+		font-size: min(15.2vw, 30vh);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.06em;
+		white-space: nowrap;
+		pointer-events: none;
+		mix-blend-mode: multiply;
+	}
+
+	/* the same name above every window, inverting whatever it covers; clipped
+	   to the windows by lib/desktop/name.ts, so the wallpaper is never touched */
+	.name--negative {
+		z-index: 5000;
+		color: #fff;
+		mix-blend-mode: difference;
+		clip-path: inset(50%);
+	}
+
+	/* ---------- icons ---------- */
+	.icons {
+		position: absolute;
+		right: 14px;
+		top: 18px;
+		z-index: 4;
+		display: grid;
+		gap: 14px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.icons a {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		width: 76px;
+	}
+
+	.icon {
+		width: 32px;
+		height: 30px;
+		border: 1px solid var(--ink);
+	}
+
+	.icon--link {
+		background:
+			radial-gradient(var(--ink) 0.9px, transparent 1.1px) 0 0 / 5px 5px,
+			var(--c1);
+		box-shadow: 3px 3px 0 var(--ink);
+	}
+
+	.icon--folder {
+		height: 26px;
+		border: 0;
+		background: var(--ink);
+		clip-path: polygon(0 0, 40% 0, 50% 18%, 100% 18%, 100% 100%, 0 100%);
+	}
+
+	.label {
+		padding: 0 4px;
+		background: var(--paper);
+		font-size: 13px;
+	}
+
+	.icons a:hover .label,
+	.icons a:focus-visible .label,
+	.icons a:global(.selected) .label {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.icons a:global(.selected) .icon {
+		outline: 1px dashed var(--ink);
+		outline-offset: 3px;
+	}
+
+	.icons a:focus-visible {
+		outline: none;
+	}
+
+	/* ---------- writing ---------- */
+	.terminal {
+		padding: 10px 12px 12px;
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.terminal ol {
+		margin: 8px 0;
+		padding: 0;
+		list-style: none;
+		visibility: hidden;
+	}
+
+	.terminal:global(.listed) ol {
+		visibility: visible;
+	}
+
+	.terminal a {
+		display: block;
+		margin: 0 -4px;
+		padding: 2px 4px;
+	}
+
+	.terminal a:hover,
+	.terminal a:focus-visible {
+		background: var(--paper);
+		color: var(--ink);
+		outline: none;
+	}
+
+	.prompt,
+	time,
+	.cursor {
+		color: var(--c1);
+	}
+
+	.terminal a:hover time {
+		color: inherit;
+	}
+
+	.cursor {
+		animation: blink 1s steps(1) infinite;
+	}
+
+	@keyframes blink {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	/* ---------- phones: the pile becomes a stack ---------- */
+	@media (max-width: 900px) {
+		.screen {
+			display: flex;
+			flex-direction: column;
+			gap: 22px;
+			height: auto;
+			min-height: 0;
+			padding: 14px 14px 40px;
+		}
+
+		.name--negative {
+			display: none;
+		}
+
+		.name {
+			position: relative;
+			order: -2;
+			left: auto;
+			bottom: auto;
+			font-size: 23vw;
+			line-height: 0.86;
+			white-space: normal;
+		}
+
+		.icons {
+			position: relative;
+			order: 9;
+			top: auto;
+			right: auto;
+			grid-template-columns: repeat(3, 1fr);
+		}
+
+		.screen > :global(.window:nth-of-type(odd)) {
+			margin-right: 22px;
+		}
+
+		.screen > :global(.window:nth-of-type(even)) {
+			margin-left: 22px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cursor {
+			animation: none;
+		}
+	}
+</style>
+
+<style is:global>
+	.zoom-rect,
+	.marquee {
+		position: fixed;
+		z-index: 200;
+		pointer-events: none;
+		border: 1px dashed var(--ink);
+	}
+
+	.marquee {
+		background: color-mix(in srgb, var(--c2) 25%, transparent);
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { negativeName } from '../../lib/desktop/name';
+	import { terminal } from '../../lib/desktop/toys';
+	import { windows } from '../../lib/desktop/windows';
+
+	onPage(() => {
+		const screen = document.querySelector<HTMLElement>('[data-screen]');
+		if (!screen) return;
+		windows(screen);
+		negativeName(screen, screen.querySelector('[data-negative]')!);
+		terminal(screen.querySelector('[data-terminal]')!);
+	});
+</script>

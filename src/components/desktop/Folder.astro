@@ -1,0 +1,72 @@
+---
+/* A folder window: a plain list of files, each one a link. */
+import Window from './Window.astro';
+
+interface Props {
+	id: string;
+	title: string;
+	x: number;
+	y: number;
+	items: { label: string; href: string; meta?: string }[];
+}
+
+const { id, title, x, y, items } = Astro.props;
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+---
+
+<Window id={id} title={title} x={x} y={y} width={300} closed zoomable>
+	<ul class="files">
+		{
+			items.map((item) => (
+				<li>
+					<a href={item.href}>
+						<span class="file" aria-hidden="true" />
+						<span class="name">{item.label}</span>
+						{item.meta && <span class="meta pixel">{item.meta}</span>}
+						<span class="go pixel" aria-hidden="true">
+							{isExternal(item.href) ? '↗' : '→'}
+						</span>
+					</a>
+				</li>
+			))
+		}
+	</ul>
+</Window>
+
+<style>
+	.files {
+		margin: 0;
+		padding: 6px;
+		list-style: none;
+	}
+
+	a {
+		display: grid;
+		grid-template-columns: auto 1fr auto auto;
+		align-items: center;
+		gap: 10px;
+		padding: 5px 6px;
+		font-size: 17px;
+		letter-spacing: -0.02em;
+	}
+
+	a:hover,
+	a:focus-visible {
+		background: var(--ink);
+		color: var(--paper);
+		outline: none;
+	}
+
+	.file {
+		width: 14px;
+		height: 18px;
+		border: 1px solid currentColor;
+		clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
+		background: linear-gradient(225deg, currentColor 0 22%, transparent 22%);
+	}
+
+	.meta {
+		font-size: 13px;
+		opacity: 0.7;
+	}
+</style>

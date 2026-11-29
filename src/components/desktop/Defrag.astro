@@ -1,0 +1,39 @@
+---
+import Window from './Window.astro';
+
+interface Props {
+	x: number;
+	y: number;
+}
+---
+
+<Window id="defrag" title="defrag" x={Astro.props.x} y={Astro.props.y}>
+	<div class="defrag">
+		<canvas class="disk" data-disk aria-hidden="true"></canvas>
+		<p class="pixel" data-defrag-status role="status">defragmenting… 0%</p>
+	</div>
+</Window>
+
+<style>
+	.defrag {
+		display: grid;
+		gap: 6px;
+		padding: 8px;
+	}
+
+	.disk {
+		display: block;
+		width: 225px;
+		image-rendering: pixelated;
+	}
+</style>
+
+<script>
+	import { onPage } from '../../lib/desktop/lifecycle';
+	import { defrag } from '../../lib/desktop/defrag';
+
+	onPage(() => {
+		if (!document.querySelector('[data-disk]')) return;
+		defrag(document.querySelector('[data-disk]')!, document.querySelector('[data-defrag-status]')!);
+	});
+</script>
