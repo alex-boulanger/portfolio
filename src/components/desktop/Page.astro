@@ -1,13 +1,14 @@
 ---
 /*
  * A desktop page that isn't the desktop: one big window over the wallpaper
- * (menubar and wallpaper come from the layout), plus any small apps passed in
+ * (taskbar and wallpaper come from the layout), plus any small apps passed in
  * the `widgets` slot, which start in a rail beside it rather than over it.
  * Everything drags by its title bar; the big window's close box goes back to
  * the desktop.
  */
 
 import WindowControls from './WindowControls.astro';
+import { iconSrc } from '../../lib/desktop/icons';
 
 interface Props {
 	title: string;
@@ -17,14 +18,16 @@ interface Props {
 	closeHref?: string;
 	/** False when the page sets its own h1 and the title bar is just a label. */
 	heading?: boolean;
+	/** Icon name for the taskbar. */
+	icon?: string;
 }
 
-const { title, dark = false, closeHref = '/', heading = true } = Astro.props;
+const { title, dark = false, closeHref = '/', heading = true, icon = 'notepad_file' } = Astro.props;
 const Title = heading ? 'h1' : 'span';
 ---
 
 <main class="page" data-page>
-	<article id="page-window" class:list={['doc', { dark }]} data-win data-window-title={title} tabindex="-1" aria-labelledby={heading ? 'page-title' : undefined}>
+	<article id="page-window" class:list={['doc', { dark }]} data-win data-window-title={title} data-window-icon={iconSrc(icon, 16)} tabindex="-1" aria-labelledby={heading ? 'page-title' : undefined}>
 		<div class="bar pixel" data-drag>
 			<WindowControls title={title} closeHref={closeHref} />
 			<Title id={heading ? 'page-title' : undefined} class="title">{title}</Title>
@@ -99,7 +102,7 @@ const Title = heading ? 'h1' : 'span';
 
 	.bar {
 		position: sticky;
-		top: 26px;
+		top: var(--bar-top);
 		z-index: 2;
 		display: flex;
 		align-items: center;
@@ -126,7 +129,7 @@ const Title = heading ? 'h1' : 'span';
 
 	.doc:global(.expanded) {
 		position: fixed;
-		inset: 42px 16px 16px;
+		inset: calc(var(--bar-top) + 16px) 16px calc(var(--bar-bottom) + 16px);
 		width: auto;
 		max-width: none;
 		translate: none;
@@ -147,7 +150,7 @@ const Title = heading ? 'h1' : 'span';
 	}
 
 	@media (max-width: 900px) {
-		.doc:global(.expanded) { inset: 38px 8px 8px; }
+		.doc:global(.expanded) { inset: calc(var(--bar-top) + 8px) 8px 8px; }
 		.bar {
 			cursor: auto;
 		}
@@ -168,6 +171,6 @@ const Title = heading ? 'h1' : 'span';
 		const page = document.querySelector<HTMLElement>('[data-page]');
 		if (!page) return;
 		// no random nudge and no icon column here: the reading window stays put until moved
-		windows(page, { jitter: false, reserveRight: 0 });
+		windows(page, { jitter: false });
 	});
 </script>

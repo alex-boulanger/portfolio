@@ -6,6 +6,7 @@
  */
 import type { HTMLAttributes } from 'astro/types';
 import WindowControls from './WindowControls.astro';
+import { WINDOW_ICONS, iconSrc } from '../../lib/desktop/icons';
 
 interface Props extends HTMLAttributes<'section'> {
 	id: string;
@@ -16,13 +17,15 @@ interface Props extends HTMLAttributes<'section'> {
 	closed?: boolean;
 	/** Gets a zoom box that toggles a large, fixed size. */
 	zoomable?: boolean;
+	/** Icon name for the taskbar; defaults to the one registered for `id`. */
+	icon?: string;
 }
 
-const { id, title, x, y, width, closed = false, zoomable = false, class: className, ...rest } = Astro.props;
+const { id, title, x, y, width, closed = false, zoomable = false, icon = WINDOW_ICONS[id] ?? 'file_windows', class: className, ...rest } = Astro.props;
 const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Boolean).join('; ');
 ---
 
-<section id={id} class:list={['window', className]} style={style} data-win data-window-title={title} hidden={closed} tabindex="-1" aria-labelledby={`${id}-title`} {...rest}>
+<section id={id} class:list={['window', className]} style={style} data-win data-window-title={title} data-window-icon={iconSrc(icon, 16)} hidden={closed} tabindex="-1" aria-labelledby={`${id}-title`} {...rest}>
 	<div class="bar pixel" data-drag>
 		<WindowControls title={title} zoomable={zoomable} />
 		<h2 id={`${id}-title`}>{title}</h2>
@@ -33,7 +36,8 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 <style>
 	.window {
 		position: absolute;
-		left: var(--x);
+		/* clear of the desktop's icon columns, wherever the % lands */
+		left: max(var(--x), var(--reserve-left, 0px));
 		top: var(--y);
 		width: var(--w, auto);
 		min-width: 240px;
@@ -76,7 +80,7 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 	/* Keep the menu accessible while the app fills the workspace. */
 	.window:global(.expanded) {
 		position: fixed;
-		inset: 42px 16px 16px;
+		inset: calc(var(--bar-top) + 16px) 16px calc(var(--bar-bottom) + 16px);
 		width: auto;
 		max-width: none;
 		translate: none;
@@ -106,7 +110,7 @@ const style = [`--x: ${x}%`, `--y: ${y}%`, width && `--w: ${width}px`].filter(Bo
 
 	@media (max-width: 900px) {
 		.window:global(.expanded) {
-			inset: 38px 8px 8px;
+			inset: calc(var(--bar-top) + 8px) 8px 8px;
 		}
 
 		.window {

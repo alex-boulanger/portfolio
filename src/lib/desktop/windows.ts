@@ -1,6 +1,7 @@
 // The window manager. Windows drag by their title bar, raise on click, zoom
-// on title-bar double-click, and reopen from the Apps menu or anything
-// marked `data-opens="<id>"` (desktop icons) with classic zoom rects.
+// on title-bar double-click, and reopen from the Start menu's programs, their
+// taskbar button, or anything marked `data-opens="<id>"` (desktop icons), with
+// classic zoom rects.
 // Dropping a window on a `[data-drop]` element fires `desktop:drop` on it
 // with the window as `detail` (the trash).
 // Dragging on empty wallpaper draws a selection rectangle over the icons.
@@ -19,11 +20,9 @@ export const ZOOMED = 'desktop:zoom';
 const stacked = matchMedia('(max-width: 900px)');
 let top = 10;
 let screen: HTMLElement;
-// per page: the desktop keeps its icon column clear and nudges windows into
-// a slightly different pile each visit; content pages do neither
-let reserveRight = 100;
+// per page: the desktop nudges windows into a slightly different pile each visit
 let jitter = true;
-let syncAppMenu = () => {};
+let syncTaskbar = () => {};
 
 type Offset = { x: number; y: number };
 const offsets = new WeakMap<HTMLElement, Offset>();
@@ -31,7 +30,7 @@ const offsets = new WeakMap<HTMLElement, Offset>();
 const raise = (win: HTMLElement) => {
 	screen.querySelectorAll<HTMLElement>('[data-win]').forEach((w) => w.dataset.active = String(w === win));
 	win.style.zIndex = String(++top + (win.classList.contains('expanded') ? 6000 : 0));
-	syncAppMenu();
+	syncTaskbar();
 };
 
 const place = (win: HTMLElement, o: Offset) => {
@@ -47,7 +46,7 @@ const keepInside = (win: HTMLElement) => {
 	const r = win.getBoundingClientRect();
 	const m = 8;
 	let dx = 0, dy = 0;
-	if (r.right > b.right - reserveRight) dx = b.right - reserveRight - r.right;
+	if (r.right > b.right - m) dx = b.right - m - r.right;
 	const bottom = screen.matches('[data-screen]') ? Math.min(b.bottom, innerHeight) - 16 : b.bottom - m;
 	if (r.bottom > bottom) dy = bottom - r.bottom;
 	if (r.left + dx < b.left + m) dx = b.left + m - r.left;
@@ -119,10 +118,12 @@ const hideWindow = (win: HTMLElement, state: 'closed' | 'minimized') => {
 	win.dataset.windowState = state;
 	win.dataset.active = 'false';
 	win.hidden = true;
-	syncAppMenu();
-	document.querySelector<HTMLElement>('[data-app-menu] summary')?.focus({ preventScroll: true });
+	syncTaskbar();
+	// a minimized window keeps its taskbar button (desktop only); else back to Start
+	const task = state === 'minimized' ? document.querySelector<HTMLElement>(`[data-task="${win.id}"]`) : null;
+	(task?.checkVisibility() ? task : document.querySelector<HTMLElement>('[data-start-menu] summary'))?.focus({ preventScroll: true });
 	const status = document.querySelector('[data-window-status]');
-	if (status) status.textContent = `${win.dataset.windowTitle} ${state}. Reopen from the Apps menu.`;
+	if (status) status.textContent = `${win.dataset.windowTitle} ${state}. Reopen from the ${task?.checkVisibility() ? 'taskbar' : 'Start menu'}.`;
 	if (state === 'closed') dispatchEvent(new CustomEvent(CLOSED, { detail: win }));
 };
 
@@ -243,12 +244,27 @@ const marquee = () => {
 	screen.addEventListener('pointercancel', end);
 };
 
-export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveRight?: number } = {}) => {
+const taskButton = (win: HTMLElement, attr: 'opens' | 'task', size: number) => {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.dataset[attr] = win.id;
+	button.className = attr === 'opens' ? 'item' : '';
+	button.setAttribute('aria-controls', win.id);
+	const img = document.createElement('img');
+	img.src = win.dataset.windowIcon ?? '';
+	img.alt = '';
+	img.width = img.height = size;
+	const label = document.createElement('span');
+	label.textContent = win.dataset.windowTitle ?? win.id;
+	button.append(img, label);
+	return button;
+};
+
+export const windows = (root: HTMLElement, options: { jitter?: boolean } = {}) => {
 	screen = root;
 	top = 10;
-	syncAppMenu = () => {};
+	syncTaskbar = () => {};
 	jitter = options.jitter ?? true;
-	reserveRight = options.reserveRight ?? 100;
 	const all = [...screen.querySelectorAll<HTMLElement>('[data-win]')];
 	const initiallyClosed = new Set(all.filter((win) => win.hidden));
 	all.forEach((win, i) => {
@@ -256,42 +272,64 @@ export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveR
 		setup(win, i);
 	});
 
-	const menu = document.querySelector<HTMLElement>('[data-app-menu]');
+	const menu = document.querySelector<HTMLDetailsElement>('[data-start-menu]');
+	const programs = menu?.querySelector<HTMLElement>('[data-programs]');
 	const list = menu?.querySelector('[data-app-list]');
-	if (menu && list) {
+	const tasks = document.querySelector('[data-task-list]');
+	const state = (win: HTMLElement) => (win.hidden ? (win.dataset.windowState === 'minimized' ? 'minimized' : 'closed') : 'open');
+	const active = (win: HTMLElement) => !win.hidden && win.dataset.active === 'true';
+	if (list) {
 		list.replaceChildren(...all.map((win) => {
 			const li = document.createElement('li');
-			const button = document.createElement('button');
-			button.type = 'button';
-			button.dataset.opens = win.id;
-			button.textContent = win.dataset.windowTitle ?? win.id;
-			button.setAttribute('aria-controls', win.id);
+			li.append(taskButton(win, 'opens', 16));
+			return li;
+		}));
+		if (programs) programs.hidden = !all.length;
+	}
+	if (tasks) {
+		tasks.replaceChildren(...all.map((win) => {
+			const li = document.createElement('li');
+			const button = taskButton(win, 'task', 16);
+			// Win95: the active window's button minimizes it, any other brings it up
+			button.addEventListener('click', () => {
+				if (win.hidden) openWindow(win, button);
+				else if (active(win)) hideWindow(win, 'minimized');
+				else {
+					raise(win);
+					win.focus({ preventScroll: true });
+				}
+			});
 			li.append(button);
 			return li;
 		}));
-		syncAppMenu = () => {
-			list.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
-				const win = all[i];
-				const state = win.hidden ? (win.dataset.windowState === 'minimized' ? 'minimized' : 'closed') : 'open';
-				button.dataset.state = state;
-				button.dataset.active = String(!win.hidden && win.dataset.active === 'true');
-				button.setAttribute('aria-expanded', String(!win.hidden));
-				const label = `${win.dataset.windowTitle}, ${state}. ${state === 'open' ? 'Focus' : 'Open'} window`;
-				button.setAttribute('aria-label', label);
-				button.title = label;
-			});
-		};
-		menu.hidden = false;
-		if (menu instanceof HTMLDetailsElement) menu.open = false;
-		syncAppMenu();
-		// Trash also changes visibility; observe it without coupling the two apps.
-		const observer = new MutationObserver(syncAppMenu);
-		all.forEach((win) => observer.observe(win, { attributes: true, attributeFilter: ['hidden'] }));
-		pageSignal().addEventListener('abort', () => observer.disconnect(), { once: true });
 	}
+	syncTaskbar = () => {
+		list?.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
+			const win = all[i];
+			const s = state(win);
+			button.dataset.state = s;
+			button.setAttribute('aria-expanded', String(!win.hidden));
+			const label = `${win.dataset.windowTitle}, ${s}. ${s === 'open' ? 'Focus' : 'Open'} window`;
+			button.setAttribute('aria-label', label);
+			button.title = label;
+		});
+		tasks?.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
+			const win = all[i];
+			const s = state(win);
+			button.parentElement!.hidden = s === 'closed';
+			button.setAttribute('aria-pressed', String(active(win)));
+			button.setAttribute('aria-label', `${win.dataset.windowTitle}, ${s}`);
+		});
+	};
+	if (menu) menu.dataset.ready = 'true';
+	syncTaskbar();
+	// Trash also changes visibility; observe it without coupling the two apps.
+	const observer = new MutationObserver(syncTaskbar);
+	all.forEach((win) => observer.observe(win, { attributes: true, attributeFilter: ['hidden'] }));
+	pageSignal().addEventListener('abort', () => observer.disconnect(), { once: true });
 
 	document.querySelector('[data-reset-desktop]')?.addEventListener('click', () => {
-		if (menu instanceof HTMLDetailsElement) menu.open = false;
+		if (menu) menu.open = false;
 		all.forEach((win) => {
 			if (win.classList.contains('expanded')) toggleZoom(win, false);
 			resetOffset(win);
@@ -301,20 +339,16 @@ export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveR
 			win.style.removeProperty('z-index');
 			keepInside(win);
 		});
-		syncAppMenu();
+		syncTaskbar();
 		dispatchEvent(new Event(RESET));
 		const status = document.querySelector('[data-window-status]');
 		if (status) status.textContent = 'Desktop layout reset.';
 		menu?.querySelector<HTMLElement>('summary')?.focus();
 	}, { signal: pageSignal() });
 	addEventListener('resize', () => all.forEach(keepInside), { signal: pageSignal() });
+	// (the Start menu takes Escape first, in the taskbar)
 	document.addEventListener('keydown', (event) => {
 		if (event.key !== 'Escape') return;
-		if (menu instanceof HTMLDetailsElement && menu.open) {
-			menu.open = false;
-			menu.querySelector<HTMLElement>('summary')?.focus();
-			return;
-		}
 		const expanded = all.filter((w) => !w.hidden && w.classList.contains('expanded')).sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
 		if (expanded) {
 			toggleZoom(expanded, false);
@@ -328,14 +362,10 @@ export const windows = (root: HTMLElement, options: { jitter?: boolean; reserveR
 			// modifier-clicks on a link still open the page itself
 			if (!win || e.metaKey || e.ctrlKey || e.shiftKey) return;
 			e.preventDefault();
-			if (menu instanceof HTMLDetailsElement) menu.open = false;
+			if (menu) menu.open = false;
 			openWindow(win, opener);
 		}, { signal: pageSignal() })
 	);
-
-	document.addEventListener('pointerdown', (event) => {
-		if (menu instanceof HTMLDetailsElement && !menu.contains(event.target as Node)) menu.open = false;
-	}, { signal: pageSignal() });
 
 	marquee();
 };

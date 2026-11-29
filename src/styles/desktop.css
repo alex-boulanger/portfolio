@@ -103,7 +103,36 @@
 	--sans: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif;
 	--pixel: 'DotGothic16', ui-monospace, Menlo, monospace;
 	--modular: 'Modulartype', var(--sans);
+	/* the taskbar: on top on phones, along the bottom on desktop */
+	--bar-top: 34px;
+	--bar-bottom: 0px;
 	color-scheme: light;
+}
+
+@media (min-width: 901px) {
+	:root {
+		--bar-top: 0px;
+		--bar-bottom: 32px;
+	}
+}
+
+/* Win95 bevels, cut from the palette: a face a shade off the paper, a light
+   edge above it and the ink below. Set on [data-palette] too, so they follow
+   whichever palette is in play. */
+:root,
+[data-palette] {
+	--face: color-mix(in srgb, var(--paper) 86%, var(--ink));
+	--hi: color-mix(in srgb, var(--paper) 45%, #fff);
+	--lo: color-mix(in srgb, var(--ink) 55%, var(--paper));
+	--bevel-out: inset -1px -1px var(--ink), inset 1px 1px var(--hi), inset -2px -2px var(--lo), inset 2px 2px var(--face);
+	--bevel-in: inset 1px 1px var(--ink), inset -1px -1px var(--hi), inset 2px 2px var(--lo), inset -2px -2px var(--face);
+}
+
+.bevel { box-shadow: var(--bevel-out); }
+.bevel-in { box-shadow: inset 1px 1px var(--lo), inset -1px -1px var(--hi); }
+
+body {
+	padding-bottom: var(--bar-bottom);
 }
 
 *,

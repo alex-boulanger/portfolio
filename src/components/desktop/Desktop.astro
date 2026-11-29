@@ -1,8 +1,9 @@
 ---
 /*
  * The home page: a desktop. The name printed across the bottom of the
- * wallpaper (from the layout), a few open windows and a
- * trash. On phones the windows stack.
+ * wallpaper, a few open windows, and a shortcut for every page, link and app
+ * (lib/desktop/shortcuts.ts arranges and drags them). On phones the windows
+ * stack and the shortcuts sit in a plain grid.
  */
 import { getCollection, getEntry } from 'astro:content';
 import BubbleWrap from './BubbleWrap.astro';
@@ -15,6 +16,7 @@ import ScratchCard from './ScratchCard.astro';
 import Trash from './Trash.astro';
 import TypeApp from './TypeApp.astro';
 import Window from './Window.astro';
+import { TRASH_ICONS, WINDOW_ICONS, iconSrc } from '../../lib/desktop/icons';
 import { links } from '../../lib/links';
 
 const about = await getEntry('landing', 'home');
@@ -28,10 +30,26 @@ const articles = (await getCollection('articles', ({ data }) => !data.draft)).so
 );
 const modulartype = projects.find((p) => p.id === 'modulartype');
 
-const icons = [
-	...links.map((l) => ({ ...l, kind: 'link', opens: undefined })),
-	{ label: 'writing', href: '/writing', kind: 'folder', opens: 'writing' },
+type Shortcut = { id: string; label: string; icon: string; href?: string; opens?: string };
+const linkIcons: Record<string, string> = { cv: 'document' };
+// about first, then the places a visitor came for, then the toys
+const apps: [id: string, label: string][] = [
+	['paint', 'paint.dll'],
+	['bryce', 'bryce.exe'],
+	['minesweeper', 'minesweeper'],
+	...(modulartype ? ([['type', 'type']] as [string, string][]) : []),
+	['scratch-card', 'scratch card'],
+	['bubble-wrap', 'bubble wrap'],
+	['defrag', 'defrag'],
 ];
+const shortcuts: Shortcut[] = [
+	{ id: 'about', label: 'about.txt', icon: WINDOW_ICONS.about, href: '#about', opens: 'about' },
+	{ id: 'projects', label: 'projects', icon: 'briefcase', href: '/personal-projects' },
+	{ id: 'writing', label: 'writing', icon: 'directory_closed_cool', href: '/writing', opens: 'writing' },
+	...links.map((l) => ({ id: l.label, label: l.label, icon: linkIcons[l.label] ?? 'url_102', href: l.href })),
+	...apps.map(([id, label]) => ({ id, label, icon: WINDOW_ICONS[id], href: `#${id}`, opens: id })),
+];
+const external = (s: Shortcut) => /^https?:/.test(s.href ?? '');
 ---
 
 
@@ -40,17 +58,28 @@ const icons = [
 	<h1 class="name">alex boulanger</h1>
 	<p class="name name--negative" data-negative aria-hidden="true">alex boulanger</p>
 
-	<ul class="icons" aria-label="Links">
+	<ul class="icons" aria-label="Desktop" data-icons>
 		{
-			icons.map((i) => (
+			shortcuts.map((i) => (
 				<li>
-					<a href={i.href} data-icon data-opens={i.opens}>
-						<span class:list={['icon', `icon--${i.kind}`]} aria-hidden="true" />
-						<span class="label pixel">{i.label}</span>
+					<a href={i.href} class="shortcut" data-icon data-shortcut={i.id} data-opens={i.opens} draggable="false">
+						<span class="glyph" style={`--src: url(${iconSrc(i.icon)})`}>
+							<img src={iconSrc(i.icon)} alt="" width="32" height="32" draggable="false" />
+							{external(i) && <img class="arrow" src={iconSrc('overlay_shortcut')} alt="" width="32" height="32" draggable="false" />}
+						</span>
+						<span class="label pixel">{i.label}{external(i) && <span class="sr-only"> (external)</span>}</span>
 					</a>
 				</li>
 			))
 		}
+		<li>
+			<button type="button" class="shortcut" data-icon data-shortcut="trash" data-trash-icon data-drop data-opens="trash" data-empty-src={iconSrc(TRASH_ICONS.empty)} data-full-src={iconSrc(TRASH_ICONS.full)}>
+				<span class="glyph" style={`--src: url(${iconSrc(TRASH_ICONS.empty)})`}>
+					<img src={iconSrc(TRASH_ICONS.empty)} alt="" width="32" height="32" draggable="false" />
+				</span>
+				<span class="label pixel">trash</span>
+			</button>
+		</li>
 	</ul>
 
 	<Notepad x={4} y={8} text={aboutText} />
@@ -88,7 +117,7 @@ const icons = [
 <style>
 	.screen {
 		position: relative;
-		height: calc(100dvh - 26px);
+		height: calc(100dvh - var(--bar-top) - var(--bar-bottom));
 		min-height: 640px;
 		/* clip, not hidden: focusing a field must never scroll the desktop itself */
 		overflow: clip;
@@ -119,66 +148,125 @@ const icons = [
 		clip-path: inset(50%);
 	}
 
-	/* ---------- icons ---------- */
+	/* ---------- icons ----------
+	   Before the script runs (and on phones) a CSS grid, column by column from
+	   the top left; then lib/desktop/shortcuts.ts pins each icon to its cell. */
+	.screen {
+		--reserve-left: 190px;
+	}
+
 	.icons {
+		--cell-w: 84px;
+		--cell-h: 78px;
 		position: absolute;
-		right: 14px;
-		top: 18px;
+		inset: 0;
 		z-index: 4;
 		display: grid;
-		gap: 14px;
+		grid-auto-flow: column;
+		grid-template-rows: repeat(auto-fill, var(--cell-h));
+		grid-auto-columns: var(--cell-w);
 		margin: 0;
-		padding: 0;
+		padding: 8px;
 		list-style: none;
+		pointer-events: none;
 	}
 
-	.icons a {
+	.icons li {
+		display: contents;
+	}
+
+	.shortcut {
 		display: grid;
+		align-content: start;
 		justify-items: center;
 		gap: 4px;
-		width: 76px;
-	}
-
-	.icon {
-		width: 32px;
-		height: 30px;
-		border: 1px solid var(--ink);
-	}
-
-	.icon--link {
-		background:
-			radial-gradient(var(--ink) 0.9px, transparent 1.1px) 0 0 / 5px 5px,
-			var(--c1);
-		box-shadow: 3px 3px 0 var(--ink);
-	}
-
-	.icon--folder {
-		height: 26px;
+		width: var(--cell-w);
+		height: var(--cell-h);
+		padding: 4px 2px 0;
 		border: 0;
-		background: var(--ink);
-		clip-path: polygon(0 0, 40% 0, 50% 18%, 100% 18%, 100% 100%, 0 100%);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		cursor: default;
+		pointer-events: auto;
+		touch-action: none;
+		-webkit-user-drag: none;
+	}
+
+	.icons:global(.placed) .shortcut {
+		position: absolute;
+	}
+
+	.icons:global(.dragging) .shortcut:global(.selected) {
+		z-index: 1;
+		opacity: 0.75;
+	}
+
+	.glyph {
+		position: relative;
+		width: 32px;
+		height: 32px;
+	}
+
+	.glyph img {
+		position: absolute;
+		inset: 0;
+		image-rendering: pixelated;
+	}
+
+	/* selected: the icon itself takes a 50% checker of ink, as in Win95 */
+	.glyph::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+		mask: var(--src) center / 32px no-repeat;
+		opacity: 0;
+	}
+
+	.shortcut:global(.selected) .glyph::after,
+	.shortcut:global(.drop-over) .glyph::after {
+		opacity: 1;
 	}
 
 	.label {
-		padding: 0 4px;
+		max-width: 100%;
+		padding: 0 3px;
 		background: var(--paper);
 		font-size: 13px;
+		line-height: 1.2;
+		text-align: center;
+		overflow-wrap: anywhere;
 	}
 
-	.icons a:hover .label,
-	.icons a:focus-visible .label,
-	.icons a:global(.selected) .label {
+	.shortcut:hover .label {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.shortcut:focus-visible .label,
+	.shortcut:global(.selected) .label,
+	.shortcut:global(.drop-over) .label {
 		background: var(--ink);
 		color: var(--paper);
 	}
 
-	.icons a:global(.selected) .icon {
-		outline: 1px dashed var(--ink);
-		outline-offset: 3px;
+	.shortcut:focus-visible {
+		outline: none;
 	}
 
-	.icons a:focus-visible {
-		outline: none;
+	.shortcut:focus-visible .label {
+		outline: 1px dotted var(--ink);
+		outline-offset: 1px;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	/* ---------- writing ---------- */
@@ -265,9 +353,17 @@ const icons = [
 		.icons {
 			position: relative;
 			order: 9;
-			top: auto;
-			right: auto;
-			grid-template-columns: repeat(3, 1fr);
+			inset: auto;
+			grid-auto-flow: row;
+			grid-template-rows: none;
+			grid-template-columns: repeat(auto-fill, minmax(var(--cell-w), 1fr));
+			padding: 0;
+		}
+
+		.shortcut {
+			width: auto;
+			cursor: pointer;
+			touch-action: manipulation;
 		}
 	}
 
@@ -296,12 +392,14 @@ const icons = [
 	import { onPage } from '../../lib/desktop/lifecycle';
 	import { negativeName } from '../../lib/desktop/name';
 	import { terminal } from '../../lib/desktop/toys';
+	import { shortcuts } from '../../lib/desktop/shortcuts';
 	import { windows } from '../../lib/desktop/windows';
 
 	onPage(() => {
 		const screen = document.querySelector<HTMLElement>('[data-screen]');
 		if (!screen) return;
 		windows(screen, { jitter: false });
+		shortcuts(screen.querySelector('[data-icons]')!);
 		negativeName(screen, screen.querySelector('[data-negative]')!);
 		terminal(screen.querySelector('[data-terminal]')!);
 	});

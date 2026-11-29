@@ -1,4 +1,4 @@
-// Small things on the desktop: the menubar clock, the writing terminal and
+// Small things on the desktop: the taskbar clock, the writing terminal and
 // cycling Modulartype words.
 
 import { pageInterval } from './lifecycle';
