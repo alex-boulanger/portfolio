@@ -1,8 +1,18 @@
 ---
+import '../styles/demo.css';
+import CellCanvas from './CellCanvas.astro';
+import { densityField } from '../lib/demoField';
+import { smoothNoise2D } from '../lib/smoothNoise';
 const threshold = 0.5;
+const cols = 176;
+const rows = 32;
+const densities = densityField(cols, rows);
+const hardCells = Uint8Array.from(densities, (density) => Number(density > threshold));
+const randomCells = Uint8Array.from(densities, (density, index) =>
+	Number(density > (smoothNoise2D(index % cols, Math.floor(index / cols)) + 1) / 2));
 ---
 
-<section class="threshold-demo" data-threshold-demo aria-label="Two bad ways to turn one number into two colours">
+<section class="demo threshold-demo" data-threshold-demo aria-label="Two bad ways to turn one number into two colours">
 	<div class="demo-grid">
 		<div class="strips">
 			<div class="strip">
@@ -12,23 +22,25 @@ const threshold = 0.5;
 			<div class="strip">
 				<span class="strip-label">hard threshold</span>
 				<div class="frame">
-					<canvas data-hard-canvas aria-label="The same gradient split into one pale blob and one dark blob."
-					></canvas>
+					<CellCanvas cells={hardCells} cols={cols} rows={rows} data-hard-canvas role="img"
+						aria-label="The same gradient split into one pale blob and one dark blob." />
 				</div>
 			</div>
 			<div class="strip">
 				<span class="strip-label">random threshold</span>
 				<div class="frame">
-					<canvas data-random-canvas aria-label="The same gradient turned into television static."></canvas>
+					<CellCanvas cells={randomCells} cols={cols} rows={rows} data-random-canvas role="img"
+						aria-label="The same gradient turned into television static." />
 				</div>
 			</div>
 		</div>
 
 		<div class="controls">
 			<label>
-				<span>threshold <output data-threshold-output>{threshold.toFixed(2)}</output></span>
+				<span>threshold <output data-threshold-output aria-live="off">{threshold.toFixed(2)}</output></span>
 				<input
 					data-threshold
+					disabled
 					type="range"
 					min="0.05"
 					max="0.95"
@@ -38,21 +50,20 @@ const threshold = 0.5;
 				/>
 			</label>
 
-			<button type="button" data-boil aria-pressed="true">stop the boil</button>
+			<button type="button" data-play disabled>play</button>
 
 			<div class="formula" aria-label="Threshold rule">
 				<code>ink = density &gt; threshold</code>
 			</div>
 
 			<p class="note">
-				One rule, two thresholds. A fixed one puts the edge in one place and nowhere else. A random one is right on
-				average and wrong everywhere, and it re-rolls every frame.
+				One rule, two thresholds. A fixed one puts the edge in one place and nowhere else, wherever you slide it.
+				A random one is right on average and wrong everywhere, and it keeps re-rolling.
 			</p>
 
 			<noscript>
 				<p class="note">
-					With scripts off the two lower strips stay blank: they are drawn cell by cell. The top strip is the smooth
-					tone both of them are trying and failing to reproduce.
+					The strips show a threshold of 0.50. Enable JavaScript to play or adjust them.
 				</p>
 			</noscript>
 		</div>
@@ -60,32 +71,11 @@ const threshold = 0.5;
 </section>
 
 <style>
-	.threshold-demo {
-		width: min(92vw, 58rem);
-		margin: clamp(2rem, 5vw, 3.5rem) 50%;
-		text-shadow: none;
-		transform: translateX(-50%);
-	}
-
-	.demo-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
-		gap: clamp(1.5rem, 5vw, 4rem);
-		align-items: center;
-	}
 
 	.strips {
 		display: grid;
 		gap: clamp(0.75rem, 2vw, 1.25rem);
 		min-width: 0;
-	}
-
-	.strip-label {
-		display: block;
-		margin-bottom: 0.5rem;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.6875rem;
-		letter-spacing: 0.13em;
 	}
 
 	.tone,
@@ -99,94 +89,25 @@ const threshold = 0.5;
 		background: linear-gradient(90deg, var(--paper), var(--ink));
 	}
 
-	canvas {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-
-	.controls {
-		display: grid;
-		gap: 1.35rem;
-	}
-
-	label {
-		display: grid;
-		gap: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.04em;
-	}
-
-	label span {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--glitch);
-	}
-
-	input[type='range']:focus-visible {
-		outline: 1px solid var(--fg);
-		outline-offset: 4px;
-	}
-
-	button {
-		justify-self: start;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--rule);
-		background: none;
-		color: var(--fg);
-		font: inherit;
-		font-size: 0.6875rem;
-		letter-spacing: 0.13em;
-		cursor: pointer;
-	}
-
-	button:hover,
-	button:focus-visible {
-		background: var(--glitch);
-		outline: none;
-	}
-
-	.formula {
-		padding-block: 1rem;
-		border-block: 1px solid var(--rule);
-	}
-
-	.formula code { font-size: clamp(0.75rem, 2vw, 0.9rem); }
-
-	.note {
-		margin: 0;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.75rem;
-		line-height: 1.6;
-	}
-
 	@media (max-width: 720px) {
-		.threshold-demo { width: 100vw; }
-		.demo-grid { grid-template-columns: 1fr; }
-		.strips { padding-inline: 1rem; }
-		.controls { padding-inline: 1rem; }
-		/* Full-bleed on mobile runs the slider to the browser's edge-swipe
-		   zone, where a drag gets stolen before the thumb ever moves. */
-		input[type='range'] {
-			width: calc(100% - 1rem);
-			margin-inline: 0.5rem;
-			touch-action: pan-y;
-		}
+		.strips { padding-inline: 16px; }
 	}
+
 </style>
 
 <script>
 	import { createCellSurface, CELL_INK, CELL_PAPER, PAPER, INK } from '../lib/cellSurface';
-	import { demoDensity } from '../lib/demoField';
+	import { densityField } from '../lib/demoField';
 
-	const CELL_SIZE = 7;
+	const CELL_SIZE = 3;
+	/** Ticks per second: slow enough to read each frame, fast enough to feel alive. */
+	const FPS = 12;
+	/** Share of the random strip's cells re-rolled per tick: a simmer, not a strobe. */
+	const REROLL = 0.25;
+	/** One full sweep of the hard cut, there and back, in seconds. */
+	const SWEEP_SECONDS = 9;
+	const SWEEP_MIN = 0.2;
+	const SWEEP_MAX = 0.8;
 
 	function setupThresholdDemo(root: HTMLElement) {
 		if (root.dataset.ready) return;
@@ -196,8 +117,8 @@ const threshold = 0.5;
 		const randomCanvas = root.querySelector<HTMLCanvasElement>('[data-random-canvas]');
 		const slider = root.querySelector<HTMLInputElement>('[data-threshold]');
 		const readout = root.querySelector<HTMLOutputElement>('[data-threshold-output]');
-		const boil = root.querySelector<HTMLButtonElement>('[data-boil]');
-		if (!hardCanvas || !randomCanvas || !slider || !readout || !boil) return;
+		const play = root.querySelector<HTMLButtonElement>('[data-play]');
+		if (!hardCanvas || !randomCanvas || !slider || !readout || !play) return;
 
 		const palette = [PAPER, INK];
 		const hard = createCellSurface(hardCanvas, CELL_SIZE, palette);
@@ -205,66 +126,92 @@ const threshold = 0.5;
 		if (!hard || !random) return;
 
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-		let boiling = !reduced.matches;
+		let playing = !reduced.matches;
+		// the sweep runs until someone grabs the slider
+		let sweeping = true;
 		let running = false;
-		let visible = true;
+		let visible = false;
+		let last = 0;
+		let frameId = 0;
+		let sweepTime = Math.asin((Number(slider.value) - 0.5) / 0.3) / (Math.PI * 2) * SWEEP_SECONDS;
+		// one standing threshold per cell, so re-rolling a few reads as motion
+		let thresholds = new Float32Array(0);
+		let hardDensity = new Float64Array(0);
+		let randomDensity = new Float64Array(0);
 
-		function fill(surface: typeof hard, thresholdAt: (index: number) => number) {
-			if (!surface) return;
-			const { cols, rows, cells } = surface;
-			for (let row = 0; row < rows; row++) {
-				const v = rows > 1 ? row / (rows - 1) : 0;
-				for (let column = 0; column < cols; column++) {
-					const u = cols > 1 ? column / (cols - 1) : 0;
-					const index = row * cols + column;
-					cells[index] = demoDensity(u, v) > thresholdAt(index) ? CELL_INK : CELL_PAPER;
-				}
+		function fill(surface: NonNullable<typeof hard>, densities: Float64Array, thresholdAt: (index: number) => number) {
+			for (let index = 0; index < surface.cells.length; index++) {
+				surface.cells[index] = densities[index] > thresholdAt(index) ? CELL_INK : CELL_PAPER;
 			}
 			surface.paint();
 		}
 
+		function setCut(value: number) {
+			slider!.value = value.toFixed(2);
+			readout!.textContent = Number(slider!.value).toFixed(2);
+		}
+
 		function drawHard() {
-			const cut = Number(slider?.value);
-			fill(hard, () => cut);
+			const cut = Number(slider!.value);
+			fill(hard!, hardDensity, () => cut);
 		}
 
-		function drawRandom() {
-			fill(random, () => Math.random());
+		function drawRandom(share: number) {
+			const size = random!.cols * random!.rows;
+			if (thresholds.length !== size) {
+				thresholds = Float32Array.from({ length: size }, Math.random);
+			} else {
+				for (let i = 0; i < size; i++) if (Math.random() < share) thresholds[i] = Math.random();
+			}
+			fill(random!, randomDensity, (index) => thresholds[index]);
 		}
 
-		function frame() {
+		function tick(now: number) {
 			if (!running) return;
-			drawRandom();
-			requestAnimationFrame(frame);
+			const elapsed = now - last;
+			if (elapsed >= 1000 / FPS) {
+				last = now;
+				if (sweeping) {
+					sweepTime += 1 / FPS;
+					const phase = (Math.sin((sweepTime / SWEEP_SECONDS) * Math.PI * 2) + 1) / 2;
+					setCut(SWEEP_MIN + phase * (SWEEP_MAX - SWEEP_MIN));
+					drawHard();
+				}
+				drawRandom(REROLL);
+			}
+			frameId = requestAnimationFrame(tick);
 		}
 
 		function syncPlayback() {
-			const shouldRun = boiling && visible && !document.hidden;
+			const shouldRun = playing && visible && !document.hidden;
 			if (shouldRun === running) return;
 			running = shouldRun;
-			if (running) requestAnimationFrame(frame);
+			last = 0;
+			cancelAnimationFrame(frameId);
+			if (running) frameId = requestAnimationFrame(tick);
 		}
 
-		function setBoiling(next: boolean) {
-			boiling = next;
-			boil!.setAttribute('aria-pressed', String(next));
-			boil!.textContent = next ? 'stop the boil' : 'start the boil';
+		function setPlaying(next: boolean) {
+			playing = next;
+			if (next) sweeping = true;
+			play!.textContent = next ? 'pause' : 'play';
 			syncPlayback();
 		}
 
 		function measure() {
-			hard?.measure();
-			random?.measure();
+			if (hard!.measure()) hardDensity = densityField(hard!.cols, hard!.rows);
+			if (random!.measure()) randomDensity = densityField(random!.cols, random!.rows);
 			drawHard();
-			drawRandom();
+			drawRandom(1);
 		}
 
 		slider.addEventListener('input', () => {
+			sweeping = false;
 			readout.textContent = Number(slider.value).toFixed(2);
 			drawHard();
 		});
 
-		boil.addEventListener('click', () => setBoiling(!boiling));
+		play.addEventListener('click', () => setPlaying(!playing));
 
 		let queued = false;
 		const observer = new ResizeObserver(() => {
@@ -278,17 +225,19 @@ const threshold = 0.5;
 		observer.observe(hardCanvas);
 		observer.observe(randomCanvas);
 
-		// A boiling canvas nobody is looking at is just a warm laptop.
+		// An animating canvas nobody is looking at is just a warm laptop.
 		new IntersectionObserver((entries) => {
 			visible = entries.some((entry) => entry.isIntersecting);
 			syncPlayback();
 		}).observe(root);
 
 		document.addEventListener('visibilitychange', syncPlayback);
-		reduced.addEventListener('change', () => setBoiling(!reduced.matches));
+		reduced.addEventListener('change', () => setPlaying(!reduced.matches));
 
-		setBoiling(boiling);
+		setPlaying(playing);
 		measure();
+		slider.disabled = false;
+		play.disabled = false;
 	}
 
 	function setupThresholdDemos() {
@@ -296,5 +245,4 @@ const threshold = 0.5;
 	}
 
 	setupThresholdDemos();
-	document.addEventListener('astro:page-load', setupThresholdDemos);
 </script>

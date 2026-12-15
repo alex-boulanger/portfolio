@@ -1,0 +1,119 @@
+/*
+ * Shared chrome for the article demos: layout, labels, sliders, buttons,
+ * readouts. Each demo's own <style> only draws its picture. The article
+ * layout handles the breakout width (.prose .demo).
+ */
+.demo .demo-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
+	gap: clamp(24px, 5vw, 64px);
+	align-items: center;
+}
+
+.demo .controls {
+	display: grid;
+	gap: 20px;
+}
+
+.demo :is(label, .strip-label, .values, button) {
+	font-family: var(--mono);
+	font-size: 12px;
+}
+
+.demo label {
+	display: grid;
+	gap: 10px;
+}
+
+.demo label span {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.demo :is(output, .strip-label, .values dt, .note) {
+	color: var(--muted);
+}
+
+.demo output {
+	font-variant-numeric: tabular-nums;
+}
+
+.demo .strip-label {
+	display: block;
+	margin-bottom: 8px;
+}
+
+.demo input[type='range'] {
+	width: 100%;
+	accent-color: var(--accent);
+}
+
+.demo input[type='range']:focus-visible {
+	outline: 1px dotted var(--ink);
+	outline-offset: 4px;
+}
+
+.demo button {
+	justify-self: start;
+	padding: 8px 12px;
+	border: 1px solid var(--rule);
+	background: none;
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.demo button:is(:hover, :focus-visible) {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--on-accent);
+	outline: none;
+}
+
+.demo .formula {
+	padding-block: 16px;
+	border-block: 1px solid var(--rule);
+}
+
+.demo .formula code {
+	font-size: 13px;
+}
+
+.demo .values {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.demo .values dd {
+	margin: 0;
+}
+
+.demo .note {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.demo canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+@media (max-width: 720px) {
+	.demo .demo-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.demo :is(.controls, .note) {
+		padding-inline: 16px;
+	}
+
+	/* Full-bleed on mobile runs the slider to the browser's edge-swipe
+	   zone, where a drag gets stolen before the thumb ever moves. */
+	.demo input[type='range'] {
+		width: calc(100% - 16px);
+		margin-inline: 8px;
+		touch-action: pan-y;
+	}
+}

@@ -1,8 +1,11 @@
 ---
 title: alex boulanger
-description: Full-stack developer, Product Enthusiast
+description: Product and full-stack developer in Brussels. Side projects and notes on things I make.
 ---
 
-Hi, I'm Alex, a full-stack developer. I like turning product ideas into things people actually use.
+full-stack developer | product-engineer
 
-Brussels
+<br />
+a sketchbook, mostly in code.
+
+currently in brussels

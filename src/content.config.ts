@@ -3,60 +3,45 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 
 const landing = defineCollection({
-  loader: glob({ pattern: "*.md", base: "./src/content/landing" }),
-  schema: z.object({
-    title: z.string(),
-    description: z.string(),
-  }),
+	loader: glob({ pattern: "*.md", base: "./src/content/landing" }),
+	schema: z.object({
+		title: z.string(),
+		description: z.string(),
+	}),
 });
 
-const personalProjects = defineCollection({
-	loader: glob({ pattern: "*.md", base: "./src/content/personal-projects" }),
-  schema: z.object({
-    title: z.string(),
-    href: z.string().refine(
-      (href) => href.startsWith("/") || URL.canParse(href),
-      "Project links must be absolute URLs or root-relative paths",
-    ),
-    cta: z.string(),
-    order: z.number(),
-    tech: z.array(z.string()),
-    media: z.array(
-      z.object({
-        kind: z.enum(["image", "video", "screenshot"]),
-        src: z.string(),
-        alt: z.string(),
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-      }),
-    ),
-  }),
+// Side projects live on their own subdomains; the site only lists and links them.
+const projects = defineCollection({
+	loader: glob({ pattern: "*.md", base: "./src/content/projects" }),
+	schema: z.object({
+		title: z.string(),
+		description: z.string(),
+		href: z.url(),
+		date: z.coerce.date(),
+	}),
 });
 
 const articles = defineCollection({
 	loader: glob({ pattern: "*.{md,mdx}", base: "./src/content/articles" }),
-  schema: z.object({
-    title: z.string(),
-    description: z.string(),
-    publishedAt: z.coerce.date(),
-    updatedAt: z.coerce.date().optional(),
-    draft: z.boolean().default(false),
-    preview: z.object({
-      src: z.string(),
-      srcset: z.string().optional(),
-      alt: z.string(),
-      width: z.number().int().positive(),
-      height: z.number().int().positive(),
-    }).optional(),
-    hero: z.object({
-      src: z.string(),
-      srcset: z.string().optional(),
-      alt: z.string(),
-      caption: z.string(),
-      width: z.number().int().positive(),
-      height: z.number().int().positive(),
-    }),
-	}),
+	schema: ({ image }) =>
+		z.object({
+			title: z.string(),
+			description: z.string(),
+			publishedAt: z.coerce.date(),
+			updatedAt: z.coerce.date().optional(),
+			draft: z.boolean().default(false),
+			hero: z.object({
+				// Photos go through astro:assets (AVIF/WebP, resized). Pixel art
+				// that must stay lossless can be a plain /public path instead,
+				// with its own srcset and size.
+				src: z.union([z.string().startsWith("/"), image()]),
+				srcset: z.string().optional(),
+				alt: z.string(),
+				caption: z.string(),
+				width: z.number().int().positive().optional(),
+				height: z.number().int().positive().optional(),
+			}),
+		}),
 });
 
-export const collections = { landing, personalProjects, articles };
+export const collections = { landing, projects, articles };

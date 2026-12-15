@@ -2,7 +2,7 @@ export type Rgb = readonly [number, number, number];
 
 /**
  * The three flat colours every dither demo is allowed: background, ink,
- * accent. They follow the site palette (--paper, --ink, --c3): the arrays are
+ * accent. They follow the site tokens (--paper, --ink, --accent): the arrays are
  * filled in place, so palettes handed to createCellSurface stay live.
  */
 export const PAPER: Rgb = [198, 195, 188];
@@ -14,16 +14,22 @@ const syncTheme = () => {
 	const take = (target: Rgb, name: string) => {
 		const hex = style.getPropertyValue(name).trim().replace('#', '');
 		if (hex.length !== 6) return; // no palette on this page: keep the defaults
-		(target as number[]).splice(0, 3, ...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+		(target as unknown as number[]).splice(0, 3, ...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 	};
 	take(PAPER, '--paper');
 	take(INK, '--ink');
-	take(ACCENT, '--c3');
+	take(ACCENT, '--accent');
 };
+
+// Every live surface, so a light/dark switch can repaint them in place.
+const surfaces = new Set<CellSurface>();
 
 if (typeof document !== 'undefined') {
 	syncTheme();
-	addEventListener('desktop:redraw', syncTheme);
+	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+		syncTheme();
+		surfaces.forEach((surface) => surface.paint());
+	});
 }
 
 export const CELL_PAPER = 0;
@@ -120,5 +126,6 @@ export function createCellSurface(
 		},
 	};
 
+	surfaces.add(surface);
 	return surface;
 }

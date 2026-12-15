@@ -1,13 +1,14 @@
 ---
 /*
- * An article: a document window on the desktop wallpaper, titled with its
- * file name. Prose sits in a readable column; figures and demos break out to
- * the window's width.
+ * An article: prose in one readable column, figures and demos break out a
+ * little wider on large screens.
  */
-import type { CollectionEntry } from 'astro:content';
-import Page from '../components/desktop/Page.astro';
-import Paint from '../components/desktop/Paint.astro';
-import DesktopLayout from './Desktop.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { getImage, Picture } from 'astro:assets';
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+import { KIND_ICONS } from '../lib/icons';
+import { readingMinutes } from '../lib/readingTime';
 
 interface Props {
 	entry: CollectionEntry<'articles'>;
@@ -16,141 +17,168 @@ interface Props {
 const { entry } = Astro.props;
 const { title, description, publishedAt, updatedAt, hero } = entry.data;
 const date = publishedAt.toISOString().slice(0, 10);
+const minutes = readingMinutes(entry.body);
+const heroSizes = '(max-width: 840px) 100vw, 800px';
+const articles = (await getCollection('articles', ({ data }) => !data.draft))
+	.sort((a, b) => a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf());
+const index = articles.findIndex((article) => article.id === entry.id);
+const next = articles[index + 1] ?? articles[index - 1];
+
+// Link previews want one plain, widely supported file, not AVIF.
+const preview =
+	typeof hero.src === 'string'
+		? { src: hero.src, width: hero.width ?? 1200, height: hero.height ?? 630 }
+		: await getImage({ src: hero.src, width: 1200, format: 'jpg', quality: 80 }).then((img) => ({
+				src: img.src,
+				width: Number(img.attributes.width),
+				height: Number(img.attributes.height),
+			}));
 ---
 
-<DesktopLayout
+<Base
 	title={`${title} — alex boulanger`}
 	description={description}
 	ogType="article"
-	previewImage={{ src: hero.src, alt: hero.alt, width: hero.width, height: hero.height }}
+	previewImage={{ ...preview, alt: hero.alt }}
 	publishedAt={publishedAt}
 	updatedAt={updatedAt}
 >
-	<Page title={`~/writing/${entry.id}.mdx`} closeHref="/writing" heading={false} icon="document">
-		<div class="article">
-			<header class="head">
-				<p class="meta pixel">
-					<a href="/writing">← writing</a>
-					<time datetime={publishedAt.toISOString()}>{date}</time>
-				</p>
-				<h1>{title}</h1>
-				<p class="dek">{description}</p>
-			</header>
+	<article class="article">
+		<nav class="crumbs" aria-label="breadcrumb">
+			<a href="/">alex boulanger</a>
+			<span aria-hidden="true">/</span>
+			<Icon name={KIND_ICONS.article} />
+			<span aria-current="page">{title}</span>
+		</nav>
 
-			<figure class="hero">
-				<img
-					src={hero.src}
-					srcset={hero.srcset}
-					sizes="(max-width: 1180px) 100vw, 1120px"
-					alt={hero.alt}
-					width={hero.width}
-					height={hero.height}
-					fetchpriority="high"
-					decoding="async"
-				/>
-				<figcaption class="pixel">{hero.caption}</figcaption>
-			</figure>
+		<header class="head">
+			<h1>{title}</h1>
+			<p class="dek">{description}</p>
+			<p class="meta"><time datetime={publishedAt.toISOString()}>{date}</time> · {minutes} min read</p>
+		</header>
 
-			<div class="prose">
-				<slot />
-			</div>
+		<figure class="hero">
+			{
+				typeof hero.src === 'string' ? (
+					<img
+						src={hero.src}
+						srcset={hero.srcset}
+						sizes={heroSizes}
+						alt={hero.alt}
+						width={hero.width}
+						height={hero.height}
+						fetchpriority="high"
+					/>
+				) : (
+					<Picture
+						src={hero.src}
+						formats={['avif']}
+						fallbackFormat="webp"
+						widths={[640, 960, 1600]}
+						sizes={heroSizes}
+						alt={hero.alt}
+						loading="eager"
+						fetchpriority="high"
+					/>
+				)
+			}
+			<figcaption>{hero.caption}</figcaption>
+		</figure>
 
-			<footer class="end pixel">
-				<span>eof</span>
-				<a href="/writing">← back to ~/writing</a>
-			</footer>
+		<div class="prose">
+			<slot />
 		</div>
-		<Paint slot="widgets" x={0} y={0} />
-	</Page>
-</DesktopLayout>
+
+		<footer class="end">
+			{next && <a href={`/writing/${next.id}/`}>read next: {next.data.title} →</a>}
+			<a href="/">← alex boulanger</a>
+		</footer>
+	</article>
+</Base>
 
 <style>
-	/* the demos were written for the old dark theme; these keep their variables
-	   pointing at the palette */
 	.article {
-		--fg: var(--ink);
-		--bg: var(--paper);
-		--rule: color-mix(in srgb, var(--ink) 30%, transparent);
-		--glitch: var(--c3);
-		--ease: cubic-bezier(0.16, 1, 0.3, 1);
-		--measure: 66ch;
-		--wide: min(58rem, 100cqi - 2 * var(--pad));
-		--pad: clamp(16px, 4vw, 48px);
-		container-type: inline-size;
-		padding-bottom: clamp(32px, 6vw, 72px);
+		--wide: min(52rem, 100vw - 2 * var(--pad));
 	}
 
-	.head {
-		padding: clamp(24px, 5vw, 64px) var(--pad) clamp(20px, 3vw, 36px);
-	}
-
-	.meta {
+	.crumbs {
 		display: flex;
-		justify-content: space-between;
-		gap: 16px;
-		margin-bottom: clamp(24px, 5vw, 56px);
+		align-items: center;
+		gap: 8px;
+		margin-bottom: clamp(40px, 8vw, 72px);
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 13px;
 	}
 
-	.meta a:hover,
-	.meta a:focus-visible {
-		background: var(--ink);
-		color: var(--paper);
-		outline: none;
+	.crumbs a {
+		flex-shrink: 0;
+		color: var(--ink);
+		text-decoration: none;
 	}
 
 	h1 {
-		max-width: 14ch;
-		margin: 0 0 0 -0.04em;
-		font-size: clamp(52px, 9vw, 128px);
+		font-size: clamp(30px, 5vw, 44px);
 		font-weight: 500;
-		line-height: 0.86;
-		letter-spacing: -0.065em;
+		line-height: 1.08;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 
 	.dek {
-		max-width: 40ch;
-		margin-top: clamp(16px, 2.5vw, 28px);
-		font-size: clamp(20px, 1.8vw, 26px);
-		line-height: 1.2;
-		letter-spacing: -0.02em;
+		margin-top: 12px;
+		color: var(--muted);
+		font-size: 19px;
+		line-height: 1.4;
 	}
 
-	/* the hero runs edge to edge of the window, between two rules */
+	.meta {
+		margin-top: 16px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	.hero,
+	.prose :global(:is(figure, .demo)) {
+		width: var(--wide);
+		margin-inline: 50%;
+		transform: translateX(-50%);
+	}
+
 	.hero {
-		margin: 0;
-		border-block: 1px solid var(--ink);
+		margin-block: 32px 40px;
 	}
 
-	.hero img {
+	.hero img,
+	.prose :global(figure img) {
 		display: block;
 		width: 100%;
 		height: auto;
+		border: 1px solid var(--rule);
 	}
 
-	.hero figcaption {
-		padding: 6px var(--pad);
-		border-top: 1px solid var(--ink);
-		font-size: 13px;
+	figcaption,
+	.prose :global(figcaption) {
+		margin-top: 8px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+		line-height: 1.5;
 	}
 
 	/* ---------- prose ---------- */
 	.prose {
-		max-width: calc(var(--measure) + 2 * var(--pad));
-		margin: 0 auto;
-		padding: clamp(28px, 5vw, 56px) var(--pad) 0;
-		font-size: clamp(17px, 1.25vw, 19px);
+		font-size: 17px;
 		line-height: 1.6;
-		letter-spacing: -0.005em;
-		user-select: text;
 	}
 
 	.prose :global(h2) {
-		margin: clamp(48px, 8vw, 88px) 0 16px -0.03em;
-		font-size: clamp(32px, 4vw, 52px);
+		margin: 56px 0 16px;
+		font-size: 24px;
 		font-weight: 500;
-		line-height: 0.95;
-		letter-spacing: -0.05em;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
 		text-wrap: balance;
 	}
 
@@ -160,52 +188,38 @@ const date = publishedAt.toISOString().slice(0, 10);
 
 	.prose :global(h3) {
 		margin: 36px 0 12px;
-		font-family: var(--pixel);
-		font-size: 16px;
-		font-weight: 400;
+		font-size: inherit;
+		font-weight: 500;
 	}
 
-	.prose :global(p),
-	.prose :global(ul),
-	.prose :global(ol) {
-		margin: 0 0 1.1em;
+	.prose :global(:is(p, ul, ol)) {
+		margin: 0 0 1.2em;
 	}
 
 	.prose :global(li + li) {
 		margin-top: 0.4em;
 	}
 
-	.prose :global(strong) {
-		font-weight: 600;
-	}
-
 	.prose :global(a) {
-		background: linear-gradient(var(--c1), var(--c1)) 0 90% / 100% 0.35em no-repeat;
+		text-decoration-color: var(--accent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 3px;
 	}
 
-	.prose :global(a:hover),
-	.prose :global(a:focus-visible) {
-		background-size: 100% 100%;
-		outline: none;
-	}
-
-	/* inline code: pixel font on a light tint */
 	.prose :global(:not(pre) > code) {
-		padding: 0 4px;
-		background: color-mix(in srgb, var(--c1) 60%, var(--paper));
-		font-family: var(--pixel);
-		font-size: 0.88em;
+		padding: 0 3px;
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+		font-size: 0.85em;
 	}
 
-	/* code blocks are little terminals, like the writing window */
 	.prose :global(pre) {
 		margin: 28px 0;
-		padding: 16px 18px;
+		padding: 14px 16px;
 		overflow-x: auto;
-		background: var(--ink) !important;
-		color: var(--paper);
-		font-family: var(--pixel);
-		font-size: 14px;
+		background: color-mix(in srgb, var(--ink) 5%, var(--paper));
+		color: var(--ink);
+		border: 1px solid var(--rule);
+		font-size: 13px;
 		line-height: 1.55;
 	}
 
@@ -213,16 +227,10 @@ const date = publishedAt.toISOString().slice(0, 10);
 		font: inherit;
 	}
 
-	/* shiki colours tokens inline; flatten them to the palette */
-	.prose :global(pre span) {
-		color: inherit !important;
-	}
-
 	.prose :global(blockquote) {
-		margin: 32px 0;
-		padding: 12px 18px;
-		border-left: 4px solid var(--c3);
-		background: color-mix(in srgb, var(--c3) 14%, var(--paper));
+		margin: 28px 0;
+		padding: 0 0 0 16px;
+		border-left: 2px solid var(--accent);
 	}
 
 	.prose :global(blockquote p:last-child) {
@@ -230,31 +238,13 @@ const date = publishedAt.toISOString().slice(0, 10);
 	}
 
 	.prose :global(hr) {
-		margin: 56px 0;
+		margin: 48px 0;
 		border: 0;
-		border-top: 1px dotted var(--ink);
+		border-top: 1px solid var(--rule);
 	}
 
-	/* figures and demos break out of the text column to the window's width */
-	.prose :global(figure),
-	.prose :global(:is(.threshold-demo, .bayer-demo, .loop-demo, .circle-demo, .noise-demo)) {
-		width: var(--wide);
-		margin: clamp(32px, 6vw, 64px) 50%;
-		transform: translateX(-50%);
-	}
-
-	.prose :global(figure img) {
-		display: block;
-		width: 100%;
-		height: auto;
-		border: 1px solid var(--ink);
-	}
-
-	.prose :global(figcaption) {
-		margin-top: 8px;
-		font-family: var(--pixel);
-		font-size: 13px;
-		line-height: 1.35;
+	.prose :global(:is(figure, .demo)) {
+		margin-block: 36px;
 	}
 
 	.prose :global(.figure-pair) {
@@ -274,25 +264,18 @@ const date = publishedAt.toISOString().slice(0, 10);
 	}
 
 	.end {
-		display: flex;
-		justify-content: space-between;
+		display: grid;
+		justify-items: start;
 		gap: 16px;
-		max-width: calc(var(--measure) + 2 * var(--pad));
-		margin: clamp(48px, 8vw, 88px) auto 0;
-		padding: 10px var(--pad) 0;
-		border-top: 1px dotted var(--ink);
+		margin-top: 64px;
+		padding-top: 12px;
+		border-top: 1px solid var(--rule);
 	}
 
-	.end span {
-		opacity: 0.6;
+	.end a {
+		text-decoration: none;
 	}
 
-	.end a:hover,
-	.end a:focus-visible {
-		background: var(--ink);
-		color: var(--paper);
-		outline: none;
-	}
 
 	@media (max-width: 620px) {
 		.prose :global(:is(.figure-pair, .circle-results)) {

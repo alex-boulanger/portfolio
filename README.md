@@ -1,11 +1,8 @@
 # alex-boulanger.dev
 
-Personal site for Alex Boulanger. It is a small Astro static site used as a
-professional front door: explain who Alex is, then send visitors to the CV,
-GitHub, or LinkedIn.
-
-The site is deliberately narrow: one handcrafted landing experience, a
-`/personal-projects` section for side projects, and long-form work at `/writing`.
+Personal site for Alex Boulanger. One page: a short intro, outbound links
+(CV, GitHub, LinkedIn, Instagram), and a single dated list mixing side projects
+and articles. Articles live at `/writing/<slug>` and may embed interactive demos.
 
 ## Stack
 
@@ -16,12 +13,30 @@ The site is deliberately narrow: one handcrafted landing experience, a
 
 ## Project
 
-- Pages live in `src/pages`.
-- Shared layout and UI live in `src/layouts` and `src/components`.
-- Landing copy lives in `src/content/landing/home.md`.
-- Personal project copy lives in `src/content/personal-projects`.
-- Long-form articles live in `src/content/articles`.
-- Product and design intent live in `PRODUCT.md` and `DESIGN.md`.
+- Intro copy: `src/content/landing/home.md`.
+- Projects (link out to their own subdomains): `src/content/projects`.
+- Articles (MDX, demos in `src/components/*Demo.astro`): `src/content/articles`.
+- The merged, year-grouped list is built in `src/lib/entries.ts`.
+- Product intent in `PRODUCT.md`, visual rules in `DESIGN.md`.
+- Article demo chrome (labels, sliders, buttons) is shared in
+  `src/styles/demo.css`; each demo's own `<style>` only draws its picture.
+- Article photos live in `src/assets/<article>/` and go through
+  `astro:assets` (AVIF, WebP fallback, resized). Pixel art that must stay
+  lossless stays in `public/` and is referenced by a `/` path.
+- Cloudflare redirects and cache headers: `public/_redirects`,
+  `public/_headers`.
+
+## Fonts
+
+`src/assets/fonts` holds Latin subsets of Instrument Sans and Fragment Mono
+(SIL OFL). To regenerate one from the original woff2 (`pip install fonttools brotli`):
+
+```sh
+pyftsubset in.woff2 --flavor=woff2 --no-hinting --desubroutinize \
+  --layout-features='kern,liga,calt,tnum,case' \
+  --unicodes='U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+2010-2027,U+2030,U+2039-203A,U+20AC,U+2122,U+2190-2199,U+2212,U+00D7' \
+  --output-file=src/assets/fonts/<name>.woff2
+```
 
 ## Commands
 

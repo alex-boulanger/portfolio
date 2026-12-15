@@ -1,5 +1,8 @@
 ---
-import { BAYER_8, BAYER_LEVELS, BAYER_SIZE } from '../lib/bayer';
+import '../styles/demo.css';
+import CellCanvas from './CellCanvas.astro';
+import { BAYER_8, BAYER_LEVELS, BAYER_SIZE, bayerThreshold } from '../lib/bayer';
+import { densityField } from '../lib/demoField';
 
 const density = 0.5;
 const unit = 24;
@@ -13,9 +16,17 @@ const cells = BAYER_8.map((value, index) => ({
 }));
 
 const onCount = cells.filter((cell) => cell.on).length;
+const swatchCols = 24;
+const swatchRows = 7;
+const swatchCells = Uint8Array.from({ length: swatchCols * swatchRows }, (_, index) =>
+	Number(density > bayerThreshold(index % swatchCols, Math.floor(index / swatchCols))));
+const fieldCols = 112;
+const fieldRows = 20;
+const fieldCells = Uint8Array.from(densityField(fieldCols, fieldRows), (value, index) =>
+	Number(value > bayerThreshold(index % fieldCols, Math.floor(index / fieldCols))));
 ---
 
-<section class="bayer-demo" data-bayer-demo aria-label="An 8 by 8 Bayer matrix deciding which cells switch on">
+<section class="demo bayer-demo" data-bayer-demo aria-label="An 8 by 8 Bayer matrix deciding which cells switch on">
 	<div class="demo-grid">
 		<div class="plot">
 			<svg viewBox={`0 0 ${extent} ${extent}`} role="img" aria-labelledby="bayer-title bayer-desc">
@@ -42,6 +53,7 @@ const onCount = cells.filter((cell) => cell.on).length;
 				<span>density <output data-density-output>{density.toFixed(2)}</output></span>
 				<input
 					data-density
+					disabled
 					type="range"
 					min="0"
 					max="1"
@@ -61,8 +73,8 @@ const onCount = cells.filter((cell) => cell.on).length;
 			<div class="swatch">
 				<span class="strip-label">that density, tiled</span>
 				<div class="frame">
-					<canvas data-swatch-canvas aria-label="The repeating pattern the matrix produces at the chosen density."
-					></canvas>
+					<CellCanvas cells={swatchCells} cols={swatchCols} rows={swatchRows} data-swatch-canvas role="img"
+						aria-label="The repeating pattern the matrix produces at the chosen density." />
 				</div>
 			</div>
 
@@ -81,26 +93,13 @@ const onCount = cells.filter((cell) => cell.on).length;
 	<div class="result">
 		<span class="strip-label">the same field the hard cut ruined, ordered instead</span>
 		<div class="frame">
-			<canvas data-field-canvas aria-label="A gradient with soft hills, rendered as ink dots that thicken smoothly."
-			></canvas>
+			<CellCanvas cells={fieldCells} cols={fieldCols} rows={fieldRows} data-field-canvas role="img"
+				aria-label="A gradient with soft hills, rendered as ink dots that thicken smoothly." />
 		</div>
 	</div>
 </section>
 
 <style>
-	.bayer-demo {
-		width: min(92vw, 58rem);
-		margin: clamp(2rem, 5vw, 3.5rem) 50%;
-		text-shadow: none;
-		transform: translateX(-50%);
-	}
-
-	.demo-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
-		gap: clamp(1.5rem, 5vw, 4rem);
-		align-items: center;
-	}
 
 	.plot {
 		min-width: 0;
@@ -125,48 +124,13 @@ const onCount = cells.filter((cell) => cell.on).length;
 
 	text {
 		fill: color-mix(in srgb, var(--ink) 62%, transparent);
-		font: 9px ui-monospace, monospace;
+		font: 9px var(--mono);
 		text-anchor: middle;
 		dominant-baseline: central;
 	}
 
 	g[data-on='true'] rect { fill: var(--ink); }
 	g[data-on='true'] text { fill: var(--paper); }
-
-	.controls {
-		display: grid;
-		gap: 1.35rem;
-	}
-
-	label {
-		display: grid;
-		gap: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.04em;
-	}
-
-	label span {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--glitch);
-	}
-
-	input[type='range']:focus-visible {
-		outline: 1px solid var(--fg);
-		outline-offset: 4px;
-	}
-
-	.values {
-		margin: 0;
-		font-size: 0.75rem;
-	}
 
 	.values div {
 		display: flex;
@@ -176,26 +140,9 @@ const onCount = cells.filter((cell) => cell.on).length;
 		border-bottom: 1px solid var(--rule);
 	}
 
-	.values dt { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-	.values dd { margin: 0; }
-
-	.strip-label {
-		display: block;
-		margin-bottom: 0.5rem;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.6875rem;
-		letter-spacing: 0.13em;
-	}
-
 	.frame {
 		border: 1px solid var(--rule);
 		background: var(--paper);
-	}
-
-	canvas {
-		display: block;
-		width: 100%;
-		height: 100%;
 	}
 
 	.swatch .frame { height: 4.5rem; }
@@ -206,33 +153,10 @@ const onCount = cells.filter((cell) => cell.on).length;
 
 	.result .frame { height: clamp(6rem, 16vw, 10rem); }
 
-	.formula {
-		padding-block: 1rem;
-		border-block: 1px solid var(--rule);
-	}
-
-	.formula code { font-size: clamp(0.7rem, 1.7vw, 0.82rem); }
-
-	.note {
-		margin: 0;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.75rem;
-		line-height: 1.6;
-	}
-
 	@media (max-width: 720px) {
-		.bayer-demo { width: 100vw; }
-		.demo-grid { grid-template-columns: 1fr; }
-		.controls { padding-inline: 1rem; }
-		/* Full-bleed on mobile runs the slider to the browser's edge-swipe
-		   zone, where a drag gets stolen before the thumb ever moves. */
-		input[type='range'] {
-			width: calc(100% - 1rem);
-			margin-inline: 0.5rem;
-			touch-action: pan-y;
-		}
-		.result { padding-inline: 1rem; }
+		.result { padding-inline: 16px; }
 	}
+
 </style>
 
 <script>
@@ -324,6 +248,7 @@ const onCount = cells.filter((cell) => cell.on).length;
 		field.measure();
 		drawSwatch();
 		drawField();
+		slider.disabled = false;
 	}
 
 	function setupBayerDemos() {
@@ -331,5 +256,4 @@ const onCount = cells.filter((cell) => cell.on).length;
 	}
 
 	setupBayerDemos();
-	document.addEventListener('astro:page-load', setupBayerDemos);
 </script>

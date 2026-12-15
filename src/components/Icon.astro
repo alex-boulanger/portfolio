@@ -1,0 +1,16 @@
+---
+/*
+ * A 16px Win9x icon. Inside a hovered or focused link it gets the Win9x
+ * "selected" look: a 1px blue checkerboard over the icon's own pixels (see
+ * .icon::after in Base.astro). Decorative, so screen readers skip it.
+ */
+import { iconSrc } from '../lib/icons';
+
+interface Props {
+	name: string;
+}
+
+const src = iconSrc(Astro.props.name);
+---
+
+<span class="icon" style={`--icon: url(${src})`} aria-hidden="true"><img src={src} alt="" width="16" height="16" /></span>

@@ -12,3 +12,10 @@ export function demoDensity(u: number, v: number) {
 	const hills = smoothNoise2D(u * 3.2, v * 1.6, FIELD_SEED) * 0.24;
 	return Math.min(1, Math.max(0, u + hills));
 }
+
+/** Density depends only on grid geometry, so compute it once per resize. */
+export function densityField(cols: number, rows: number) {
+	return Float64Array.from({ length: cols * rows }, (_, index) =>
+		demoDensity(cols > 1 ? (index % cols) / (cols - 1) : 0,
+			rows > 1 ? Math.floor(index / cols) / (rows - 1) : 0));
+}

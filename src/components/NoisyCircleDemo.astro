@@ -1,4 +1,5 @@
 ---
+import '../styles/demo.css';
 import { smoothNoise2D } from '../lib/smoothNoise';
 
 const radius = 96;
@@ -20,7 +21,7 @@ function makePath(amount: number, scale: number) {
 const path = makePath(defaultAmount, defaultScale);
 ---
 
-<section class="noise-demo" data-noise-demo aria-label="Adding smooth noise to a circle">
+<section class="demo noise-demo" data-noise-demo aria-label="Adding smooth noise to a circle">
 	<div class="demo-grid">
 		<div class="plot">
 			<svg viewBox="-160 -160 320 320" role="img" aria-labelledby="noise-circle-title noise-circle-desc">
@@ -52,19 +53,6 @@ const path = makePath(defaultAmount, defaultScale);
 </section>
 
 <style>
-	.noise-demo {
-		width: min(92vw, 58rem);
-		margin: clamp(2rem, 5vw, 3.5rem) 50%;
-		text-shadow: none;
-		transform: translateX(-50%);
-	}
-
-	.demo-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
-		gap: clamp(1.5rem, 5vw, 4rem);
-		align-items: center;
-	}
 
 	.plot {
 		min-width: 0;
@@ -97,62 +85,6 @@ const path = makePath(defaultAmount, defaultScale);
 		stroke-linejoin: round;
 	}
 
-	.controls {
-		display: grid;
-		gap: 1.35rem;
-	}
-
-	label {
-		display: grid;
-		gap: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.04em;
-	}
-
-	label span {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--glitch);
-	}
-
-	input[type='range']:focus-visible {
-		outline: 1px solid var(--fg);
-		outline-offset: 4px;
-	}
-
-	.formula {
-		padding-block: 1rem;
-		border-block: 1px solid var(--rule);
-	}
-
-	.formula code { font-size: clamp(0.75rem, 2vw, 0.9rem); }
-
-	noscript p {
-		margin: 0;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.75rem;
-		line-height: 1.6;
-	}
-
-	@media (max-width: 720px) {
-		.noise-demo { width: 100vw; }
-		.demo-grid { grid-template-columns: 1fr; }
-		.controls { padding-inline: 1rem; }
-		/* Full-bleed on mobile runs the slider to the browser's edge-swipe
-		   zone, where a drag gets stolen before the thumb ever moves. */
-		input[type='range'] {
-			width: calc(100% - 1rem);
-			margin-inline: 0.5rem;
-			touch-action: pan-y;
-		}
-	}
 </style>
 
 <script>
@@ -198,5 +130,4 @@ const path = makePath(defaultAmount, defaultScale);
 	}
 
 	setupNoiseDemos();
-	document.addEventListener('astro:page-load', setupNoiseDemos);
 </script>

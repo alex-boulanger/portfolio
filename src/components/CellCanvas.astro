@@ -1,0 +1,42 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { onebitPng } from '../lib/png';
+
+type Props = HTMLAttributes<'canvas'> & {
+	cells: Uint8Array;
+	cols: number;
+	rows: number;
+};
+
+const { cells, cols, rows, ...attributes } = Astro.props;
+const preview = `data:image/png;base64,${onebitPng(cells, cols, rows, [5, 5, 5]).toString('base64')}`;
+---
+
+<div class="cell-canvas">
+	<img src={preview} width={cols} height={rows} alt="" aria-hidden="true" />
+	<canvas {...attributes}></canvas>
+</div>
+
+<style>
+	.cell-canvas {
+		position: relative;
+		width: 100%;
+		height: 100%;
+	}
+
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+	}
+
+	canvas {
+		position: relative;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		img { filter: invert(1); }
+	}
+</style>

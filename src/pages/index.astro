@@ -1,12 +1,195 @@
 ---
-import { getEntry } from 'astro:content';
-import Desktop from '../components/desktop/Desktop.astro';
-import DesktopLayout from '../layouts/Desktop.astro';
+import { getEntry, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { history } from '../lib/entries';
+import Icon from '../components/Icon.astro';
+import { KIND_ICONS } from '../lib/icons';
+import { links } from '../lib/links';
 
-const entry = await getEntry('landing', 'home');
-if (!entry) throw new Error('Missing landing content');
+const home = await getEntry('landing', 'home');
+if (!home) throw new Error('Missing landing content');
+const { Content } = await render(home);
+const years = await history();
 ---
 
-<DesktopLayout title={entry.data.title} description={entry.data.description}>
-	<Desktop />
-</DesktopLayout>
+<Base description={home.data.description}>
+	<header class="intro">
+		<h1><Icon name="computer" />{home.data.title}</h1>
+		<div class="lede"><Content /></div>
+		<nav aria-label="elsewhere">
+			<ul class="links">
+				{
+					links.map(({ label, href }) => (
+						<li>
+							<a href={href} rel="me">
+								{label}&nbsp;<span aria-hidden="true">↗</span>
+								<span class="visually-hidden">(external)</span>
+							</a>
+						</li>
+					))
+				}
+			</ul>
+		</nav>
+	</header>
+
+	<section aria-labelledby="history">
+		<h2 id="history" class="visually-hidden">things i've made, newest first</h2>
+		{
+			years.map(([year, entries]) => (
+				<section class="year" aria-labelledby={`year-${year}`}>
+					<h3 id={`year-${year}`}>{year}</h3>
+					<ul>
+						{entries.map((entry) => (
+							<li>
+								<a href={entry.href} class="row">
+									<Icon name={KIND_ICONS[entry.kind]} />
+									<span class="title">
+										{entry.title}
+										{entry.isNew && (
+											<span class="new">
+												<span class="visually-hidden">(new)</span>
+											</span>
+										)}
+									</span>
+									<span class="tag">
+										{entry.kind === 'project' ? (
+											<>
+												project <span aria-hidden="true">↗</span>
+												<span class="visually-hidden">(external)</span>
+											</>
+										) : (
+											<>
+												article · {entry.minutes} min<span class="visually-hidden"> read</span>
+											</>
+										)}
+									</span>
+									<span class="desc">{entry.description}</span>
+								</a>
+							</li>
+						))}
+					</ul>
+				</section>
+			))
+		}
+	</section>
+</Base>
+
+<style>
+	.intro {
+		margin-bottom: clamp(48px, 10vw, 96px);
+	}
+
+	h1 {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: inherit;
+		font-weight: 500;
+	}
+
+	.lede {
+		max-width: 56ch;
+		margin-top: 4px;
+		color: var(--muted);
+	}
+
+	.lede :global(a) {
+		color: var(--ink);
+	}
+
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
+		margin-top: 20px;
+		padding: 0;
+		list-style: none;
+	}
+
+	.links a,
+	.row {
+		text-decoration: none;
+	}
+
+	.year {
+		display: grid;
+		grid-template-columns: 6ch minmax(0, 1fr);
+		gap: 0 16px;
+		border-top: 1px solid var(--rule);
+	}
+
+	h3 {
+		padding: 12px 0;
+		font-family: var(--mono);
+		font-size: 13px;
+		font-weight: 400;
+		line-height: 24px;
+		color: var(--muted);
+	}
+
+	.year ul {
+		padding: 0;
+		list-style: none;
+	}
+
+	.year li + li {
+		border-top: 1px solid var(--rule);
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: 16px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 2px 10px;
+		margin-inline: -8px;
+		padding: 12px 8px;
+	}
+
+	.title {
+		font-weight: 500;
+	}
+
+	.tag {
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	.desc {
+		grid-column: 2 / -1;
+		color: var(--muted);
+	}
+
+	.row:is(:hover, :focus-visible) :is(.tag, .desc) {
+		color: inherit;
+	}
+
+	/* published in the last 30 days: the favicon's blue dot */
+	.new {
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		margin-left: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		vertical-align: middle;
+	}
+
+	.row:is(:hover, :focus-visible) .new {
+		background: var(--on-accent);
+	}
+
+	@media (max-width: 520px) {
+		.year {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		h3 {
+			padding-bottom: 0;
+		}
+
+		.year li + li {
+			border-top-style: dotted;
+		}
+	}
+</style>

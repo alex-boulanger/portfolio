@@ -1,20 +1,29 @@
 ---
+import '../styles/demo.css';
+import CellCanvas from './CellCanvas.astro';
+import { fillLoopScene } from '../lib/loopScene';
 const playhead = 0.12;
+const cols = 160;
+const rows = 90;
+const cells = new Uint8Array(cols * rows);
+fillLoopScene(cells, cols, rows, playhead);
 ---
 
-<section class="loop-demo" data-loop-demo aria-label="One turn of the clock, one turn of the sun">
+<section class="demo loop-demo" data-loop-demo aria-label="One turn of the clock, one turn of the sun">
 	<div class="stage">
-		<canvas
+		<CellCanvas cells={cells} cols={cols} rows={rows}
 			data-scene-canvas
+			role="img"
 			aria-label="A dithered sphere, its lit side and its cast shadow swinging round as the sun travels."
-		></canvas>
+		/>
 	</div>
 
 	<div class="controls">
 		<label>
-			<span>playhead <output data-playhead-output>0.12 turn</output></span>
+			<span>playhead <output data-playhead-output aria-live="off">0.12 turn</output></span>
 			<input
 				data-playhead
+				disabled
 				type="range"
 				min="0"
 				max="1"
@@ -24,19 +33,13 @@ const playhead = 0.12;
 			/>
 		</label>
 
-		<button type="button" data-play aria-pressed="true">pause</button>
+		<button type="button" data-play disabled>play</button>
 	</div>
 
-	<noscript><p class="note">With scripts off the sphere stays blank: it is drawn cell by cell, once per frame.</p></noscript>
+	<noscript><p class="note">The sphere is paused at 0.12 turn. Enable JavaScript to play or adjust it.</p></noscript>
 </section>
 
 <style>
-	.loop-demo {
-		width: min(92vw, 58rem);
-		margin: clamp(2rem, 5vw, 3.5rem) 50%;
-		text-shadow: none;
-		transform: translateX(-50%);
-	}
 
 	.stage {
 		border: 1px solid var(--rule);
@@ -44,99 +47,27 @@ const playhead = 0.12;
 		aspect-ratio: 16 / 9;
 	}
 
-	canvas {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-
-	.controls {
-		display: grid;
+	/* slider and button on one row under the picture */
+	.loop-demo .controls {
 		grid-template-columns: minmax(0, 1fr) auto;
-		gap: clamp(1rem, 3vw, 2rem);
+		gap: clamp(16px, 3vw, 32px);
 		align-items: end;
-		margin-top: clamp(1.25rem, 3vw, 2rem);
+		margin-top: clamp(20px, 3vw, 32px);
 	}
 
-	label {
-		display: grid;
-		gap: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.04em;
+	.loop-demo .note {
+		margin-top: 16px;
 	}
 
-	label span {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--glitch);
-	}
-
-	input[type='range']:focus-visible {
-		outline: 1px solid var(--fg);
-		outline-offset: 4px;
-	}
-
-	button {
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--rule);
-		background: none;
-		color: var(--fg);
-		font: inherit;
-		font-size: 0.6875rem;
-		letter-spacing: 0.13em;
-		cursor: pointer;
-	}
-
-	button:hover,
-	button:focus-visible {
-		background: var(--glitch);
-		outline: none;
-	}
-
-	.note {
-		margin: 1rem 0 0;
-		color: color-mix(in srgb, var(--ink) 68%, transparent);
-		font-size: 0.75rem;
-		line-height: 1.6;
-	}
-
-	@media (max-width: 720px) {
-		.loop-demo { width: 100vw; }
-		.controls { padding-inline: 1rem; }
-		.note { padding-inline: 1rem; }
-		/* Full-bleed on mobile runs the slider to the browser's edge-swipe
-		   zone, where a drag gets stolen before the thumb ever moves. */
-		input[type='range'] {
-			width: calc(100% - 1rem);
-			margin-inline: 0.5rem;
-			touch-action: pan-y;
-		}
-	}
 </style>
 
 <script>
-	import { bayerThreshold } from '../lib/bayer';
-	import { createCellSurface, CELL_INK, CELL_PAPER, PAPER, INK } from '../lib/cellSurface';
+	import { fillLoopScene } from '../lib/loopScene';
+	import { createCellSurface, PAPER, INK } from '../lib/cellSurface';
 
-	const TAU = Math.PI * 2;
 	const LOOP_SECONDS = 8;
 	const CELL_SIZE = 5;
-
-	// The frame is two units wide, so x runs -1 to 1 and z follows the aspect.
-	// The sphere sits in the middle resting on the ground, which puts its
-	// centre one radius up.
-	const RADIUS = 0.34;
-	const ELEVATION = 0.78;
-	const AMBIENT = 0.16;
-	// How dark the ground gets on the side facing away from the sun.
-	const GROUND_RANGE = 0.4;
+	const FPS = 30;
 
 	function setupLoopDemo(root: HTMLElement) {
 		if (root.dataset.ready) return;
@@ -155,73 +86,28 @@ const playhead = 0.12;
 		let playhead = Number(input.value);
 		let playing = !reduced.matches;
 		let running = false;
-		let visible = true;
-		let scrubbing = false;
+		let visible = false;
 		let last = 0;
+		let frameId = 0;
 
 		function render() {
-			const angle = playhead * TAU;
-			const { cols, rows, cells } = surface!;
-
-			let lx = Math.cos(angle);
-			let ly = ELEVATION;
-			let lz = Math.sin(angle);
-			const length = Math.hypot(lx, ly, lz);
-			lx /= length;
-			ly /= length;
-			lz /= length;
-
-			// The sun's heading with the elevation taken out, so the ground's
-			// tone can swing round with it.
-			const horizontal = Math.hypot(lx, lz) || 1;
-			const headingX = lx / horizontal;
-			const headingZ = lz / horizontal;
-
-			const radiusSquared = RADIUS * RADIUS;
-			const depth = rows / cols;
-
-			for (let row = 0; row < rows; row++) {
-				const z = ((row + 0.5) / rows - 0.5) * 2 * depth;
-				for (let column = 0; column < cols; column++) {
-					const x = ((column + 0.5) / cols - 0.5) * 2;
-					const distance = x * x + z * z;
-					let density: number;
-
-					if (distance < radiusSquared) {
-						// On the sphere. x, height and z already form a vector of
-						// length radius, so this is the exact surface normal, which
-						// is what keeps the terminator smooth.
-						const height = Math.sqrt(radiusSquared - distance);
-						const lambert = (x * lx + height * ly + z * lz) / RADIUS;
-						density = 1 - (AMBIENT + (1 - AMBIENT) * Math.max(0, lambert));
-					} else {
-						// On the ground: does the ray from here to the sun pass
-						// through the sphere?
-						const along = x * lx - RADIUS * ly + z * lz;
-						const gap = distance + RADIUS * RADIUS - radiusSquared;
-						const hit = along * along - gap;
-						const shadowed = hit > 0 && -along + Math.sqrt(hit) > 0;
-						const toward = Math.max(-1, Math.min(1, x * headingX + z * headingZ));
-						density = shadowed ? 1 - AMBIENT : GROUND_RANGE * (0.5 - 0.5 * toward);
-					}
-
-					cells[row * cols + column] =
-						density > bayerThreshold(column, row) ? CELL_INK : CELL_PAPER;
-				}
-			}
+			fillLoopScene(surface!.cells, surface!.cols, surface!.rows, playhead);
 
 			surface!.paint();
 
-			output!.textContent = `${playhead.toFixed(2)} turn`;
-			if (!scrubbing && document.activeElement !== input) input!.value = String(playhead);
+			const label = `${playhead.toFixed(2)} turn`;
+			if (output!.textContent !== label) output!.textContent = label;
+			input!.value = String(playhead);
 		}
 
 		function frame(now: number) {
 			if (!running) return;
-			if (last) playhead = (playhead + (now - last) / 1000 / LOOP_SECONDS) % 1;
-			last = now;
-			render();
-			requestAnimationFrame(frame);
+			if (!last || now - last >= 1000 / FPS) {
+				if (last) playhead = (playhead + (now - last) / 1000 / LOOP_SECONDS) % 1;
+				last = now;
+				render();
+			}
+			frameId = requestAnimationFrame(frame);
 		}
 
 		function syncPlayback() {
@@ -229,25 +115,23 @@ const playhead = 0.12;
 			if (shouldRun === running) return;
 			running = shouldRun;
 			last = 0;
-			if (running) requestAnimationFrame(frame);
+			cancelAnimationFrame(frameId);
+			if (running) frameId = requestAnimationFrame(frame);
 		}
 
 		function setPlaying(next: boolean) {
 			playing = next;
-			playButton!.setAttribute('aria-pressed', String(next));
 			playButton!.textContent = next ? 'pause' : 'play';
 			syncPlayback();
 		}
 
 		input.addEventListener('input', () => {
+			setPlaying(false);
 			playhead = Number(input.value);
-			if (!running) render();
+			render();
 		});
 		input.addEventListener('pointerdown', () => {
-			scrubbing = true;
-		});
-		window.addEventListener('pointerup', () => {
-			scrubbing = false;
+			setPlaying(false);
 		});
 
 		playButton.addEventListener('click', () => setPlaying(!playing));
@@ -274,6 +158,8 @@ const playhead = 0.12;
 		setPlaying(playing);
 		surface.measure();
 		render();
+		input.disabled = false;
+		playButton.disabled = false;
 	}
 
 	function setupLoopDemos() {
@@ -281,5 +167,4 @@ const playhead = 0.12;
 	}
 
 	setupLoopDemos();
-	document.addEventListener('astro:page-load', setupLoopDemos);
 </script>

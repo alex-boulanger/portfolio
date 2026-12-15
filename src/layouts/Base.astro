@@ -1,58 +1,54 @@
 ---
-import { ClientRouter } from 'astro:transitions';
-import Field from '../components/Field.astro';
-import Header from '../components/Header.astro';
+/*
+ * The whole design system: a grotesk for reading, a mono for meta (dates,
+ * years, tags, code), paper and ink, one accent, hairline rules. No script.
+ */
+import { Font } from 'astro:assets';
 import Meta from '../components/Meta.astro';
-import SiteFooter from '../components/SiteFooter.astro';
-import { links as defaultLinks } from '../lib/links';
 
-interface Props {
-	title?: string;
-	description?: string;
-	mode?: 'default' | 'article';
-	previewImage?: { src: string; alt: string; width: number; height: number };
-	ogType?: 'website' | 'article';
-	publishedAt?: Date;
-	updatedAt?: Date;
-}
+type Props = Parameters<typeof Meta>[0];
 
-const { mode = 'default', ...meta } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" data-page-mode={mode}>
+<html lang="en">
 	<head>
-		<Meta {...meta} />
-		<meta name="color-scheme" content="dark" />
-		<ClientRouter />
+		<Meta {...Astro.props} />
+		<Font cssVariable="--sans" preload={[{ style: 'normal' }]} />
+		<Font cssVariable="--mono" preload />
 	</head>
-	<body data-page-mode={mode} data-field-static={mode === 'article' ? 'true' : undefined}>
-		<!--
-		Simple field, short intro, useful links.
-		-->
-		<div class="shell">
-			<Header />
-			<div class="field-frame">
-				<Field />
-				<main>
-					<slot />
-				</main>
-			</div>
-			<SiteFooter links={defaultLinks} />
+	<body>
+		<div class="page">
+			<main>
+				<slot />
+			</main>
+			<footer class="site-footer">personal site, projects and opinions are my own.</footer>
 		</div>
 	</body>
 </html>
 
 <style is:global>
+	/* Tokens are 6-digit hex: the article demos read --paper, --ink and
+	   --accent off the root to paint their canvases. */
 	:root {
-		--bg: #0a0a0a;
-		--fg: #ffffff;
-		--glitch: #0000ff;
-		--rule: rgba(255, 255, 255, 0.15);
-		--gutter: clamp(0.9rem, 2.2vw, 2rem);
-		--inset: clamp(1.1rem, 2.4vw, 2.25rem);
-		--ease: cubic-bezier(0.16, 1, 0.3, 1);
-		color-scheme: dark;
+		color-scheme: light dark;
+		--paper: #fdfdfd;
+		--ink: #050505;
+		--muted: #6b6b6b;
+		--rule: #e4e4e4;
+		--accent: #0000ff;
+		--on-accent: #ffffff;
+		--measure: 68ch;
+		--pad: 16px;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--paper: #050505;
+			--ink: #fdfdfd;
+			--muted: #8a8a8a;
+			--rule: #222222;
+		}
 	}
 
 	*,
@@ -61,253 +57,109 @@ const { mode = 'default', ...meta } = Astro.props;
 		box-sizing: border-box;
 	}
 
-	html,
+	html {
+		-webkit-text-size-adjust: 100%;
+		text-size-adjust: 100%;
+	}
+
 	body {
 		margin: 0;
-		height: 100%;
-		overflow: hidden;
-		overscroll-behavior: none;
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--sans);
+		font-size: 16px;
+		line-height: 1.55;
 	}
 
-	body {
-		background: var(--bg);
-		color: var(--fg);
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		-webkit-font-smoothing: antialiased;
-	}
-
-	.shell {
-		position: relative;
-		z-index: 1;
-		height: 100dvh;
-		padding: var(--gutter);
-		display: grid;
-		grid-template-rows: auto minmax(0, 1fr) auto;
-	}
-
-	.field-frame {
-		position: relative;
-		min-width: 0;
-		min-height: 0;
-		border: 1px solid var(--rule);
-		overflow: hidden;
-	}
-
-	main {
-		position: absolute;
-		inset: 0;
-		z-index: 2;
-		display: flex;
-		align-items: flex-end;
-		padding: var(--inset);
-		pointer-events: none;
-	}
-
-	main :is(a, button) {
-		pointer-events: auto;
-	}
-
-	html[data-page-mode='article'],
-	body[data-page-mode='article'] {
-		height: auto;
-		min-height: 100%;
-		overflow: auto;
-		overscroll-behavior: auto;
-	}
-
-	body[data-page-mode='article'] .shell {
-		height: auto;
-		min-height: 100dvh;
-		grid-template-rows: auto minmax(calc(100dvh - 8rem), auto) auto;
-	}
-
-	body[data-page-mode='article'] .field-frame {
-		overflow: clip;
-		animation: none;
-	}
-
-	body[data-page-mode='article'] #field {
-		position: sticky;
-		top: 0;
-		height: 100dvh;
-		margin-bottom: -100dvh;
-		opacity: 0.16;
-	}
-
-	body[data-page-mode='article'] main {
-		position: relative;
-		inset: auto;
-		display: block;
-		min-height: 100%;
-		padding: 0;
-		pointer-events: auto;
-	}
-
-	/* Same inversion as link hover, so selection reads as part of the system. */
-	::selection {
-		background: var(--glitch);
-		color: var(--fg);
+	h1,
+	h2,
+	h3,
+	p,
+	ul,
+	ol,
+	figure {
+		margin: 0;
 	}
 
 	a {
+		color: inherit;
+	}
+
+	/* keyboard focus: a dotted Win9x focus box, plus the hover fill on links */
+	:focus-visible {
+		outline: 1px dotted currentColor;
+		outline-offset: 2px;
+	}
+
+	img {
+		max-width: 100%;
+	}
+
+	/* #0000ff is the only colour: anything hovered or selected gets it as a
+	   solid highlight, like a Win9x selection. Same in light and dark. */
+	::selection {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	/* Keep text readable from the first hover or focus frame. */
+	a:is(:hover, :focus-visible) {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.page {
+		width: 100%;
+		max-width: calc(var(--measure) + 2 * var(--pad));
+		margin: 0 auto;
+		padding: clamp(32px, 8vw, 96px) var(--pad) 32px;
+	}
+
+	.site-footer {
+		margin-top: 64px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	code,
+	pre,
+	kbd,
+	samp {
+		font-family: var(--mono);
+	}
+
+	.icon {
 		position: relative;
+		/* centring the box lines it up with the caps; lowercase reads 1px lower */
+		top: 1px;
 		display: inline-block;
-		color: var(--fg);
-		text-decoration: none;
-		/* Padding is always present and cancelled by an equal negative margin,
-		   so the hover block has room to sit behind the text without shifting
-		   anything around it when it appears. */
-		padding: 0.25em 0.45em;
-		margin: -0.25em -0.45em;
-		/* Scrim so the type stays readable over the field, without a bar. */
-		text-shadow:
-			0 0 6px var(--bg),
-			0 0 14px var(--bg),
-			0 0 22px var(--bg);
-		white-space: pre;
+		flex: none;
+		width: 16px;
+		height: 16px;
 	}
 
-	a[aria-current='page'] {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.4em;
+	.icon img {
+		display: block;
+		image-rendering: pixelated;
 	}
 
-	a:hover,
-	a:focus-visible {
-		background: var(--glitch);
-		color: var(--fg);
-		text-shadow: none;
-		outline: none;
-	}
-
-	@keyframes field-draw {
-		from {
-			clip-path: inset(0 100% 0 0);
-		}
-		to {
-			clip-path: inset(0 0 0 0);
-		}
-	}
-
-	.field-frame {
-		animation: field-draw 0.8s var(--ease) both;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.field-frame {
-			animation: none;
-			clip-path: none;
-		}
-	}
-
-	::view-transition-old(root),
-	::view-transition-new(root) {
-		animation: none;
-		mix-blend-mode: normal;
+	/* Win9x "selected" icon: a 1px blue checkerboard over the icon's own
+	   pixels, on as soon as the link is hovered or focused */
+	a:is(:hover, :focus-visible) .icon::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: repeating-conic-gradient(var(--accent) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+		mask: var(--icon) 0 0 / 16px 16px;
 	}
 </style>
-
-<script>
-	if (!(window as any).__glitchLinks) {
-		(window as any).__glitchLinks = true;
-
-		const CHARS = '$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,"^`\'.';
-		const DURATION = 420; // ms to fully resolve
-		const TICK = 45; // ms a random glyph holds before rerolling
-
-		const running = new Map<HTMLElement, number>();
-		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-		let hovered: HTMLElement | null = null;
-
-		function prepare() {
-			document.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => {
-				if (!a.hasAttribute('data-no-scramble') && !a.dataset.label) a.dataset.label = a.textContent ?? '';
-				if (!a.target && a.hostname && a.hostname !== location.hostname) {
-					a.target = '_blank';
-					a.rel = 'noopener noreferrer';
-				}
-			});
-		}
-
-		function settle(el: HTMLElement) {
-			const id = running.get(el);
-			if (id !== undefined) {
-				cancelAnimationFrame(id);
-				running.delete(el);
-			}
-			const label = el.dataset.label;
-			if (label) el.textContent = label;
-		}
-
-		function scramble(el: HTMLElement) {
-			const label = el.dataset.label ?? el.textContent ?? '';
-			if (!label) return;
-
-			const id = running.get(el);
-			if (id !== undefined) cancelAnimationFrame(id);
-
-			const start = performance.now();
-			let lastTick = -1;
-
-			const step = (now: number) => {
-				const elapsed = now - start;
-				const p = Math.min(1, elapsed / DURATION);
-				const tick = (elapsed / TICK) | 0;
-
-				if (tick !== lastTick) {
-					lastTick = tick;
-					let out = '';
-					for (let i = 0; i < label.length; i++) {
-						const ch = label[i];
-						if (ch === ' ') {
-							out += ' ';
-							continue;
-						}
-						const resolveAt = ((i + 1) / label.length) * 0.8;
-						out += p >= resolveAt ? ch : CHARS[(Math.random() * CHARS.length) | 0];
-					}
-					el.textContent = out;
-				}
-
-				if (p < 1) {
-					running.set(el, requestAnimationFrame(step));
-				} else {
-					settle(el);
-				}
-			};
-
-			running.set(el, requestAnimationFrame(step));
-		}
-
-		function enter(target: EventTarget | null) {
-			if (!(target instanceof Element)) return;
-			const link = target.closest<HTMLElement>('a');
-			if (!link || link.hasAttribute('data-no-scramble') || link === hovered) return;
-			hovered = link;
-			if (!reduced.matches) scramble(link);
-		}
-
-		document.addEventListener('pointerover', (e) => enter(e.target), { passive: true });
-		document.addEventListener('focusin', (e) => enter(e.target));
-
-		document.addEventListener(
-			'pointerout',
-			(e) => {
-				if (!(e.target instanceof Element)) return;
-				const link = e.target.closest<HTMLElement>('a');
-				if (link && link === hovered) hovered = null;
-			},
-			{ passive: true }
-		);
-
-		prepare();
-		document.addEventListener('astro:page-load', prepare);
-
-		document.addEventListener('astro:before-swap', () => {
-			running.forEach((id) => cancelAnimationFrame(id));
-			running.clear();
-			hovered = null;
-		});
-	}
-</script>

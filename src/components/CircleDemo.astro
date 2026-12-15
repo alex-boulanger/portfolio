@@ -1,4 +1,5 @@
 ---
+import '../styles/demo.css';
 const radius = 96;
 const samples = 3;
 const theta = 0;
@@ -10,7 +11,7 @@ const path = `${points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point
 const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 ---
 
-<section class="circle-demo" data-circle-demo aria-label="Drawing a circle, one point at a time">
+<section class="demo circle-demo" data-circle-demo aria-label="Drawing a circle, one point at a time">
 	<div class="demo-grid">
 		<div class="plot">
 			<svg viewBox="-150 -150 300 300" role="img" aria-labelledby="circle-svg-title circle-svg-desc">
@@ -65,19 +66,6 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 </section>
 
 <style>
-	.circle-demo {
-		width: min(92vw, 58rem);
-		margin: clamp(2rem, 5vw, 3.5rem) 50%;
-		text-shadow: none;
-		transform: translateX(-50%);
-	}
-
-	.demo-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr);
-		gap: clamp(1.5rem, 5vw, 4rem);
-		align-items: center;
-	}
 
 	.plot {
 		min-width: 0;
@@ -106,76 +94,26 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 	.guide { stroke: color-mix(in srgb, var(--ink) 14%, transparent); stroke-width: 1; stroke-dasharray: 3 4; }
 	.sample-path { stroke: var(--ink); stroke-width: 1.4; }
 	.sample-points circle { fill: var(--ink); }
-	.projection { stroke: var(--c3); stroke-width: 1; stroke-dasharray: 3 3; }
-	.radius { stroke: var(--c3); stroke-width: 1.5; }
-	.active-point { fill: var(--c3); }
-	.axis-label { fill: color-mix(in srgb, var(--ink) 56%, transparent); font: 11px var(--pixel); }
+	.projection { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; }
+	.radius { stroke: var(--accent); stroke-width: 1.5; }
+	.active-point { fill: var(--accent); }
+	.axis-label { fill: color-mix(in srgb, var(--ink) 56%, transparent); font: 11px var(--mono); }
 
-	.controls {
+	/* x and y each on their own line */
+	.circle-demo .formula {
 		display: grid;
-		gap: 1.35rem;
+		gap: 6px;
 	}
-
-	label {
-		display: grid;
-		gap: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.04em;
-	}
-
-	label span {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	output { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--glitch);
-	}
-
-	input[type='range']:focus-visible {
-		outline: 1px solid var(--fg);
-		outline-offset: 4px;
-	}
-
-	.formula {
-		display: grid;
-		gap: 0.45rem;
-		padding-block: 1rem;
-		border-block: 1px solid var(--rule);
-	}
-
-	.formula code { font-size: clamp(0.75rem, 2vw, 0.9rem); }
 
 	.values {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 0;
-		margin: 0;
-		font-size: 0.75rem;
 	}
 
 	.values div { padding: 0.65rem 0; border-bottom: 1px solid var(--rule); }
 	.values div:nth-child(odd) { padding-right: 0.75rem; }
 	.values div:nth-child(even) { padding-left: 0.75rem; border-left: 1px solid var(--rule); }
-	.values dt { color: color-mix(in srgb, var(--ink) 68%, transparent); }
-	.values dd { margin: 0.2rem 0 0; }
-
-	@media (max-width: 720px) {
-		.circle-demo { width: 100vw; }
-		.demo-grid { grid-template-columns: 1fr; }
-		.controls { padding-inline: 1rem; }
-		/* Full-bleed on mobile runs the slider to the browser's edge-swipe
-		   zone, where a drag gets stolen before the thumb ever moves. */
-		input[type='range'] {
-			width: calc(100% - 1rem);
-			margin-inline: 0.5rem;
-			touch-action: pan-y;
-		}
-	}
 </style>
 
 <script>
@@ -258,5 +196,4 @@ const active = { x: radius * Math.cos(theta), y: -radius * Math.sin(theta) };
 	}
 
 	setupCircleDemos();
-	document.addEventListener('astro:page-load', setupCircleDemos);
 </script>
