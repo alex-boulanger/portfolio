@@ -8,9 +8,13 @@ import { iconSrc } from '../lib/icons';
 
 interface Props {
 	name: string;
+	/** 32 uses the icon's own 32px drawing, never a scaled 16px one; 24 is
+	 * that drawing shrunk (smoothly: pixel-dropping at 3/4 looks broken). */
+	size?: 16 | 24 | 32;
 }
 
-const src = iconSrc(Astro.props.name);
+const { name, size = 16 } = Astro.props;
+const src = iconSrc(name, size);
 ---
 
-<span class="icon" style={`--icon: url(${src})`} aria-hidden="true"><img src={src} alt="" width="16" height="16" /></span>
+<span class="icon" style={`--icon: url(${src}); --icon-size: ${size}px`} aria-hidden="true" data-scaled={size === 24 ? "" : undefined}><img src={src} alt="" width={size} height={size} /></span>

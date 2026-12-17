@@ -38,6 +38,9 @@ const articles = defineCollection({
 				srcset: z.string().optional(),
 				alt: z.string(),
 				caption: z.string(),
+				// Optional /public video shown instead of the image; the image
+				// stays as its poster and the link preview.
+				video: z.string().startsWith("/").optional(),
 				width: z.number().int().positive().optional(),
 				height: z.number().int().positive().optional(),
 			}),

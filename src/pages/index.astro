@@ -3,6 +3,7 @@ import { getEntry, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { history } from '../lib/entries';
 import Icon from '../components/Icon.astro';
+import InkText from '../components/InkText.astro';
 import { KIND_ICONS } from '../lib/icons';
 import { links } from '../lib/links';
 
@@ -10,11 +11,12 @@ const home = await getEntry('landing', 'home');
 if (!home) throw new Error('Missing landing content');
 const { Content } = await render(home);
 const years = await history();
+const LIST_ICON = 24;
 ---
 
 <Base description={home.data.description}>
 	<header class="intro">
-		<h1><Icon name="computer" />{home.data.title}</h1>
+		<h1><Icon name="computer" size={32} /><InkText text={home.data.title} /></h1>
 		<div class="lede"><Content /></div>
 		<nav aria-label="elsewhere">
 			<ul class="links">
@@ -42,7 +44,7 @@ const years = await history();
 						{entries.map((entry) => (
 							<li>
 								<a href={entry.href} class="row">
-									<Icon name={KIND_ICONS[entry.kind]} />
+									<Icon name={KIND_ICONS[entry.kind]} size={LIST_ICON} />
 									<span class="title">
 										{entry.title}
 										{entry.isNew && (
@@ -79,12 +81,16 @@ const years = await history();
 		margin-bottom: clamp(48px, 10vw, 96px);
 	}
 
+	/* The name at article-title size, with the icon's own 32px drawing
+	   centred on it. */
 	h1 {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		font-size: inherit;
+		gap: 14px;
+		font-size: clamp(30px, 5vw, 44px);
 		font-weight: 500;
+		line-height: 1.08;
+		letter-spacing: -0.02em;
 	}
 
 	.lede {
@@ -138,7 +144,7 @@ const years = await history();
 
 	.row {
 		display: grid;
-		grid-template-columns: 16px minmax(0, 1fr) auto;
+		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 2px 10px;
 		margin-inline: -8px;

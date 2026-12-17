@@ -1,0 +1,205 @@
+---
+title: making videos worse
+description: "an old codec, a few ffmpeg flags, and deleting the frames that hold everything together."
+publishedAt: 2026-12-15
+draft: false
+hero:
+  src: ../../assets/making-videos-worse/autophagia-poster.webp
+  video: /making-videos-worse/autophagia.mp4
+  alt: A night street clip melting into smeared blocks of colour, with blue labels guessing what is in it, like "sports car", "downtown" and "city street".
+  caption: Moshed, and labelled with good old hallucinating computer vision
+---
+
+Lately I've been playing with `datamoshing`, but what is it?
+
+A shot changes, but bits of the previous one refuse to leave, everything looks slightly melted.
+
+That's lovely! Let's make some of that
+
+The clip above has a lot more going on: a machine guessing what it sees with computer vision, boxes and labels,that's a story for another time. Today it's only the melting part, and all it takes is `ffmpeg` and few lines of `Python`
+
+## a digital video is taking shortcuts
+
+A compressed video doesn't store every picture, but why? You're right: compression!
+
+Some frames are full pictures: **I-frames**. Most of the others only describe what changed since the last one: move this block over there, tweak that bit. Those are **P-frames**.
+
+> Now, what's happens if we delete an I-frame?
+
+The P-frames after it keep giving instructions, but to the wrong picture. Old pixels get dragged around by new movement.
+
+> Or we could also repeat a P-frame?
+
+Its movement gets applied again, and again, and again. Things stretch and melt in the direction they were going.
+
+That's all datamoshing is
+
+## pick an old codec on purpose
+
+Modern codecs are way too clever to mess with by hand. `H.264` hides its frames behind layers of packaging.
+
+`MPEG-4 Part 2` is the opposite. Every single frame starts with the same 4 bytes, `00 00 01 B6`, and the frame type sits right after them. Perfect.
+
+So first, re-encode the clip into a raw `.m4v` stream:
+
+```sh
+ffmpeg -i clip.mp4 \
+  -c:v mpeg4 \
+  -q:v 2 \
+  -g 100000 \
+  -force_key_frames 3,5.5 \
+  -f m4v clean.m4v
+```
+
+Here's what we're doing:
+
+- `-c:v mpeg4 -f m4v`: the old codec, no container around it. Just frames
+- `-q:v 2`: high quality (2 is great, 31 is mush). It's about to get destroyed anyway
+- `-g 100000`: by default mpeg4 drops in a fresh I-frame every 12 frames, which would repair the picture before the melt gets going. A huge number means "never"
+- `-force_key_frames 3,5.5`: …and now we put back only the I-frames we want: at 3 s and 5.5 s, these are the ones we're going to delete
+
+Great, we now have `clean.m4v`: the same clip, with I-frames only where we chose
+
+### the off-by-one that heals everything
+
+The I-frame has to land **exactly** on the frame where we want the break.
+
+One frame too early and the encoder still has to deal with the cut on the next frame. So it quietly fills that P-frame with fresh picture data. Delete the I-frame, and that P-frame repairs everything straight away.
+
+No melt, that's annoying
+
+The fix: aim a quarter of a frame early, so rounding never pushes it to the frame after.
+
+```python
+fps = 24
+breaks = [72, 132]  # frame numbers where we want a melt
+times = ",".join(f"{max(0, (k - 0.25) / fps):.5f}" for k in breaks)
+# → "2.98958,5.48958", ready for -force_key_frames
+```
+
+## a video is just bytes
+
+Now the "fun" part. Open the file, find every `00 00 01 B6`. Everything between two of them is one frame. Whatever comes before the first one is the stream header, we leave it alone.
+
+```python
+from pathlib import Path
+
+VOP = b"\x00\x00\x01\xb6"  # <- means "a frame starts here"
+
+data = Path("clean.m4v").read_bytes()
+starts = []
+i = data.find(VOP)
+while i != -1:
+    starts.append(i)
+    i = data.find(VOP, i + 4)
+
+header = data[: starts[0]]
+frames = [data[a:b] for a, b in zip(starts, starts[1:] + [len(data)])]
+
+def frame_type(frame: bytes) -> int:
+    return frame[4] >> 6  # the 2 bits right after the start code: 0 = I, 1 = P
+
+I, P = 0, 1
+```
+
+No video library, no decoding. Just a list of byte chunks we can shuffle around.
+
+## breaking things
+
+**Melt:** swap an I-frame for the frame before it. The player shows the old picture one more time, then applies every P-frame after it to the wrong image.
+
+```python
+for k in breaks:
+    if frame_type(frames[k]) == I:
+        frames[k] = frames[k - 1]
+```
+
+Never touch frame 0 though. It's the first picture, everything else is drawn on top of it.
+
+**Bloom:** repeat a P-frame. Same movement, a few more times.
+
+```python
+for k, length in blooms:  # e.g. (40, 12): frame 40, 12 more times
+    if frame_type(frames[k]) == P:
+        for j in range(k + 1, min(len(frames), k + 1 + length)):
+            frames[j] = frames[k]
+```
+
+Pick a frame where something moves fast. A still frame repeated just looks like the video froze.
+
+Both at once, on two clips of a rainy New York glued together:
+
+<figure class="compare">
+  <div>
+    <video
+      src="/making-videos-worse/before.mp4"
+      width="854"
+      height="480"
+      autoplay
+      muted
+      loop
+      playsinline
+      aria-label="Before: a rainy street crossing with taxis, then a cut to a crowd with umbrellas."
+    ></video>
+    <span>before</span>
+  </div>
+  <div>
+    <video
+      src="/making-videos-worse/after.mp4"
+      width="854"
+      height="480"
+      autoplay
+      muted
+      loop
+      playsinline
+      aria-label="After: at the cut the crossing melts into the crowd in blocky smears, then a crowd shot stretches and repeats."
+    ></video>
+    <span>after</span>
+  </div>
+  <figcaption>
+    The I-frame at the cut is gone, so the crowd’s movement gets applied to the
+    crossing. A couple of seconds later, one P-frame plays 15 more times.
+  </figcaption>
+</figure>
+
+**Bytes:** overwrite a few random bytes inside a frame and you get blocky corruption. Two rules: skip the first 8 bytes (start code and frame header), and never write `00` or `01`. Otherwise we might invent a fake start code and the decoder loses track of where frames begin.
+
+```python
+import random
+
+frame = bytearray(frames[k])
+for _ in range(n):
+    frame[random.randrange(8, len(frame))] = random.randrange(2, 256)
+frames[k] = bytes(frame)
+```
+
+Go gently. A handful per frame is plenty.
+
+Then glue everything back together:
+
+```python
+Path("glitched.m4v").write_bytes(header + b"".join(frames))
+```
+
+We now have a `glitched.m4v` video, good job! Now back to a normal video:
+
+```sh
+ffmpeg -i glitched.m4v moshed.mp4
+```
+
+## where to break it
+
+Picking frame numbers by hand is fine for this example. In my projects, the video decides. Code measures how much moves in each frame (optical flow), and put the breaks where the movement suddenly jumps well above usual, plus one every few seconds so a calm clip still melts.
+
+Any rule works, really. The point is to break things where something is happening, so the mess has something to drag around.
+
+## tl;dr
+
+1. Encode to `mpeg4`, raw `.m4v`, no automatic keyframes, I-frames exactly where you want breaks
+2. Split on `00 00 01 B6`
+3. Swap I-frames for the frame before them. Repeat P-frames where things move
+4. Glue it back into a fresh `mp4`
+
+But let's be honest: just ask your favorite coding agent do the job. At least now we know a bit better how things works under the hood 💙
+
+More experiments on [Instagram](https://www.instagram.com/alex_la_brioche).

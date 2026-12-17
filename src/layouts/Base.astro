@@ -1,7 +1,9 @@
 ---
 /*
  * The whole design system: a grotesk for reading, a mono for meta (dates,
- * years, tags, code), paper and ink, one accent, hairline rules. No script.
+ * years, tags, code), paper and ink, one accent, hairline rules. The only
+ * script is the theme toggle: light/dark follows the system until it's
+ * clicked, and the choice is kept in localStorage.
  */
 import { Font } from 'astro:assets';
 import Meta from '../components/Meta.astro';
@@ -16,14 +18,61 @@ type Props = Parameters<typeof Meta>[0];
 		<Meta {...Astro.props} />
 		<Font cssVariable="--sans" preload={[{ style: 'normal' }]} />
 		<Font cssVariable="--mono" preload />
+		<!-- before first paint, so a saved theme never flashes the other one -->
+		<script is:inline>
+			try {
+				const theme = localStorage.getItem('theme');
+				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+			} catch {}
+			document.documentElement.dataset.js = '';
+		</script>
 	</head>
 	<body>
+		<!-- the edge half of the ink effect (InkText): CSS blurs, this cuts the blur back
+		     to a soft-but-firm edge (a steep ramp, not a step, so it stays smooth).
+		     intercept = 0.5 - slope/2 + weight × slope; weight 0.16 makes letters a bit bolder -->
+		<svg class="ink-defs" aria-hidden="true" focusable="false" width="0" height="0">
+			<filter id="ink" color-interpolation-filters="sRGB">
+				<feComponentTransfer>
+					<feFuncA type="linear" slope="8" intercept="-2.22" />
+				</feComponentTransfer>
+			</filter>
+		</svg>
+		<button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false">
+			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+				<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" />
+				<path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" />
+			</svg>
+		</button>
 		<div class="page">
 			<main>
 				<slot />
 			</main>
 			<footer class="site-footer">personal site, projects and opinions are my own.</footer>
 		</div>
+		<script is:inline>
+			{
+				const root = document.documentElement;
+				const button = document.querySelector('.theme-toggle');
+				const system = matchMedia('(prefers-color-scheme: dark)');
+				const current = () => root.dataset.theme ?? (system.matches ? 'dark' : 'light');
+				const sync = () => button.setAttribute('aria-pressed', String(current() === 'dark'));
+				button.addEventListener('click', () => {
+					const next = current() === 'dark' ? 'light' : 'dark';
+					// Landing back on the system's theme forgets the override.
+					const follow = next === (system.matches ? 'dark' : 'light');
+					if (follow) delete root.dataset.theme;
+					else root.dataset.theme = next;
+					try {
+						if (follow) localStorage.removeItem('theme');
+						else localStorage.setItem('theme', next);
+					} catch {}
+					sync();
+				});
+				system.addEventListener('change', sync);
+				sync();
+			}
+		</script>
 	</body>
 </html>
 
@@ -42,12 +91,26 @@ type Props = Parameters<typeof Meta>[0];
 		--pad: 16px;
 	}
 
+	/* Dark: picked with the toggle (data-theme), or the system's when nothing
+	   was picked. Keep the two blocks in step. */
+	:root[data-theme='light'] {
+		color-scheme: light;
+	}
+
+	:root[data-theme='dark'] {
+		color-scheme: dark;
+		--paper: #1b1b1b;
+		--ink: #fdfdfd;
+		--muted: #8a8a8a;
+		--rule: #2f2f2f;
+	}
+
 	@media (prefers-color-scheme: dark) {
-		:root {
-			--paper: #050505;
+		:root:not([data-theme='light']) {
+			--paper: #1b1b1b;
 			--ink: #fdfdfd;
 			--muted: #8a8a8a;
-			--rule: #222222;
+			--rule: #2f2f2f;
 		}
 	}
 
@@ -117,6 +180,107 @@ type Props = Parameters<typeof Meta>[0];
 		white-space: nowrap;
 	}
 
+	/* Top right, quiet; hover and focus get the accent like links. Needs the
+	   script, so it stays hidden without it. */
+	.theme-toggle {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		cursor: pointer;
+	}
+
+	.theme-toggle:is(:hover, :focus-visible) {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	:root:not([data-js]) .theme-toggle {
+		display: none;
+	}
+
+	/* Ink focus for big titles (InkText): each letter is blurred, then #ink
+	   cuts the blur back to an edge, so it reads as ink soaking in and drying
+	   rather than a camera blur. Each letter drifts between the rest and its
+	   own share of the peak (in em, so phones get the same look), at its own
+	   speed, from its own starting point: random, not a wave. The negative
+	   delay starts every letter mid-swing. Still at rest with reduced motion. */
+	@property --ink {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px; /* must be absolute; the real value is set below */
+	}
+
+	.ink-text {
+		--ink-rest: 0.04em;
+		--ink-peak: 0.12em;
+		--ink-swing: 4s;
+	}
+
+	.ink-word {
+		white-space: nowrap;
+	}
+
+	.ink-letter {
+		--ink: var(--ink-rest);
+		display: inline-block;
+		filter: blur(var(--ink)) url(#ink);
+	}
+
+	/* the hidden copy is for screen readers; keep it out of copy-paste */
+	.ink-label {
+		user-select: none;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.ink-letter {
+			animation: ink-focus calc(var(--ink-swing) * var(--t, 1)) ease-in-out
+				calc(var(--ink-swing) * var(--o, 0) * -1) infinite alternate;
+		}
+	}
+
+	@keyframes ink-focus {
+		from {
+			--ink: var(--ink-rest);
+		}
+		to {
+			--ink: calc(var(--ink-peak) * var(--p, 1));
+		}
+	}
+
+	/* Touch screens (phones, tablets): no endless loop, for battery. Each
+	   letter blurs and comes back once, after its own random delay (0-1.8s),
+	   so the title is still within ~8s and stays that way. */
+	@media (prefers-reduced-motion: no-preference) and (hover: none) and (pointer: coarse) {
+		.ink-letter {
+			animation: ink-pulse calc(var(--ink-swing) * var(--t, 1)) ease-in-out calc(var(--o, 0) * 0.6s) 1 both;
+		}
+	}
+
+	@keyframes ink-pulse {
+		0%,
+		100% {
+			--ink: var(--ink-rest);
+		}
+		50% {
+			--ink: calc(var(--ink-peak) * var(--p, 1));
+		}
+	}
+
+	.ink-defs {
+		position: absolute;
+		width: 0;
+		height: 0;
+		overflow: hidden;
+	}
+
 	.page {
 		width: 100%;
 		max-width: calc(var(--measure) + 2 * var(--pad));
@@ -144,13 +308,19 @@ type Props = Parameters<typeof Meta>[0];
 		top: 1px;
 		display: inline-block;
 		flex: none;
-		width: 16px;
-		height: 16px;
+		width: var(--icon-size, 16px);
+		height: var(--icon-size, 16px);
 	}
 
 	.icon img {
 		display: block;
+		width: 100%;
+		height: 100%;
 		image-rendering: pixelated;
+	}
+
+	.icon[data-scaled] img {
+		image-rendering: auto;
 	}
 
 	/* Win9x "selected" icon: a 1px blue checkerboard over the icon's own
@@ -160,6 +330,6 @@ type Props = Parameters<typeof Meta>[0];
 		position: absolute;
 		inset: 0;
 		background: repeating-conic-gradient(var(--accent) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
-		mask: var(--icon) 0 0 / 16px 16px;
+		mask: var(--icon) 0 0 / var(--icon-size, 16px) var(--icon-size, 16px);
 	}
 </style>

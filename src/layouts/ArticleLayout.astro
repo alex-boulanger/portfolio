@@ -7,6 +7,7 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import { getImage, Picture } from 'astro:assets';
 import Base from './Base.astro';
 import Icon from '../components/Icon.astro';
+import InkText from '../components/InkText.astro';
 import { KIND_ICONS } from '../lib/icons';
 import { readingMinutes } from '../lib/readingTime';
 
@@ -52,14 +53,27 @@ const preview =
 		</nav>
 
 		<header class="head">
-			<h1>{title}</h1>
+			<h1><InkText text={title} /></h1>
 			<p class="dek">{description}</p>
 			<p class="meta"><time datetime={publishedAt.toISOString()}>{date}</time> · {minutes} min read</p>
 		</header>
 
-		<figure class="hero">
+		<figure class:list={['hero', { 'hero-video': hero.video }]}>
 			{
-				typeof hero.src === 'string' ? (
+				hero.video ? (
+					<video
+						src={hero.video}
+						poster={preview.src}
+						aria-label={hero.alt}
+						width={preview.width}
+						height={preview.height}
+						autoplay
+						muted
+						loop
+						playsinline
+						controls
+					/>
+				) : typeof hero.src === 'string' ? (
 					<img
 						src={hero.src}
 						srcset={hero.srcset}
@@ -150,6 +164,56 @@ const preview =
 		margin-block: 32px 40px;
 	}
 
+	/* Vertical clips: at most ~2/3 of the screen (and 560px), centred in the wide column. */
+	.hero video {
+		display: block;
+		width: auto;
+		max-width: 100%;
+		height: auto;
+		max-height: min(65vh, 560px);
+		margin-inline: auto;
+		border: 1px solid var(--rule);
+		background: var(--ink);
+	}
+
+	.hero-video figcaption {
+		text-align: center;
+	}
+
+	/* Two clips side by side (stacked on narrow screens), each with a label.
+	   Unlike other figures it stays in the reading column. */
+	.prose :global(figure.compare) {
+		width: auto;
+		margin-inline: 0;
+		transform: none;
+	}
+
+	.prose :global(.compare) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		gap: 12px;
+	}
+
+	.prose :global(.compare video) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--rule);
+	}
+
+	.prose :global(.compare span) {
+		display: block;
+		margin-top: 4px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	.prose :global(.compare figcaption) {
+		grid-column: 1 / -1;
+		margin-top: 0;
+	}
+
 	.hero img,
 	.prose :global(figure img) {
 		display: block;
@@ -171,6 +235,44 @@ const preview =
 	.prose {
 		font-size: 17px;
 		line-height: 1.6;
+
+		/* Syntax colours for Shiki's css-variables theme: a family of blues
+		   derived from --accent (#0000ff, oklch hue ~264). The numbers carry
+		   these articles, so constants get the pure accent; keywords (which in
+		   this theme include operators) recede to navy, functions sit at a mid
+		   blue, strings at a muted azure. Comments and punctuation use --muted. */
+		--astro-code-foreground: var(--ink);
+		--astro-code-background: color-mix(in srgb, var(--ink) 5%, var(--paper));
+		--astro-code-token-constant: var(--accent);
+		--astro-code-token-keyword: oklch(from var(--accent) 0.34 0.14 calc(h - 6));
+		--astro-code-token-function: oklch(from var(--accent) 0.56 0.17 calc(h - 6));
+		--astro-code-token-string: oklch(from var(--accent) 0.48 0.1 calc(h - 22));
+		--astro-code-token-string-expression: var(--astro-code-token-string);
+		--astro-code-token-parameter: var(--ink);
+		--astro-code-token-comment: var(--muted);
+		--astro-code-token-punctuation: var(--muted);
+		--astro-code-token-link: var(--accent);
+	}
+
+	/* Same roles, lifted so they read on the dark paper (pure #0000ff doesn't):
+	   constants stay the strongest blue, keywords go pale and quiet. Dark is the
+	   toggle's choice, or the system's when nothing was picked. */
+	:global(:root[data-theme='dark']) .prose {
+		--astro-code-token-constant: oklch(from var(--accent) 0.66 0.2 h);
+		--astro-code-token-keyword: oklch(from var(--accent) 0.86 0.05 calc(h - 10));
+		--astro-code-token-function: oklch(from var(--accent) 0.72 0.14 calc(h - 6));
+		--astro-code-token-string: oklch(from var(--accent) 0.82 0.08 calc(h - 22));
+		--astro-code-token-link: var(--astro-code-token-constant);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .prose {
+			--astro-code-token-constant: oklch(from var(--accent) 0.66 0.2 h);
+			--astro-code-token-keyword: oklch(from var(--accent) 0.86 0.05 calc(h - 10));
+			--astro-code-token-function: oklch(from var(--accent) 0.72 0.14 calc(h - 6));
+			--astro-code-token-string: oklch(from var(--accent) 0.82 0.08 calc(h - 22));
+			--astro-code-token-link: var(--astro-code-token-constant);
+		}
 	}
 
 	.prose :global(h2) {
@@ -216,8 +318,8 @@ const preview =
 		margin: 28px 0;
 		padding: 14px 16px;
 		overflow-x: auto;
-		background: color-mix(in srgb, var(--ink) 5%, var(--paper));
-		color: var(--ink);
+		background: var(--astro-code-background);
+		color: var(--astro-code-foreground);
 		border: 1px solid var(--rule);
 		font-size: 13px;
 		line-height: 1.55;

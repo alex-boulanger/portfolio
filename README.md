@@ -8,7 +8,7 @@ and articles. Articles live at `/writing/<slug>` and may embed interactive demos
 
 - Astro 7 static output
 - pnpm
-- Node `>=22.12.0`
+- Node `>=24`
 - Cloudflare Pages for production hosting
 
 ## Project

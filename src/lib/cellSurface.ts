@@ -26,10 +26,13 @@ const surfaces = new Set<CellSurface>();
 
 if (typeof document !== 'undefined') {
 	syncTheme();
-	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+	const repaint = () => {
 		syncTheme();
 		surfaces.forEach((surface) => surface.paint());
-	});
+	};
+	// The system theme, or the site's toggle (data-theme on <html>).
+	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+	new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 }
 
 export const CELL_PAPER = 0;

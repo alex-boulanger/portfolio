@@ -18,8 +18,9 @@ const local = (file, weight, style = 'normal') => ({
 export default defineConfig({
 	site: 'https://alex-boulanger.dev',
 	integrations: [mdx()],
-	// Code is monochrome; skip Shiki's token markup and inline colours.
-	markdown: { syntaxHighlight: false },
+	// Shiki highlights at build time; the css-variables theme emits
+	// var(--astro-code-*) instead of colours, set from the palette in ArticleLayout.
+	markdown: { shikiConfig: { theme: 'css-variables' } },
 	// pages are small: inline their CSS and save a request
 	build: { inlineStylesheets: 'always' },
 	fonts: [
