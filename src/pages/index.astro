@@ -1,7 +1,7 @@
 ---
 import { getEntry, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { homepageEntries } from '../lib/entries';
+import { homepageEntries, monthNote } from '../lib/entries';
 import Icon from '../components/Icon.astro';
 import EntryRow from '../components/EntryRow.astro';
 import MarginCloud from '../components/MarginCloud.astro';
@@ -14,7 +14,7 @@ const { Content } = await render(home);
 const { projects, writing } = await homepageEntries();
 const technologies = [...new Set(projects.flatMap((project) => project.technologies ?? []))];
 const writingNotes = writing.flatMap((entry) => [
-	entry.date.toISOString().slice(0, 10), `${entry.minutes} min`,
+	monthNote(entry.date), `${entry.minutes} min`,
 ]);
 ---
 

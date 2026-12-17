@@ -1,0 +1,384 @@
+---
+import '../styles/demo.css';
+import { LAYERS } from '../lib/garden/letters';
+import { LAYER_INKS, sheetVars } from '../lib/garden/sheet';
+
+interface Props {
+	/** typed by itself the first time the sheet scrolls into view; a greeting for today by default */
+	text?: string;
+}
+
+const { text } = Astro.props;
+
+---
+
+<section class="demo garden-demo" data-garden data-example={text} style={sheetVars} aria-label="Type a few words, each one grows into a flower">
+	<div class="garden">
+		<div class="sheet" data-sheet>
+			<div class="page" data-page>
+				{LAYERS.map((name) => <pre class="layer" data-layer={name} style={{ color: LAYER_INKS[name] }} aria-hidden="true" />)}
+				<div class="text" data-shown aria-hidden="true"></div>
+				<textarea
+					class="type"
+					data-input
+					placeholder="type here"
+					aria-label="write something"
+					maxlength="160"
+					rows="1"
+					spellcheck="false"
+					disabled></textarea>
+			</div>
+		</div>
+		<div class="actions">
+			<button type="button" data-again disabled>grow it differently</button>
+			<button type="button" class="main" data-save disabled>save the pdf</button>
+		</div>
+	</div>
+	<noscript>
+		<p class="note">The garden needs JavaScript to grow.</p>
+	</noscript>
+</section>
+
+<style>
+	/* as wide as the article header, unlike the other demos */
+	:global(.prose) section.garden-demo {
+		width: auto;
+		margin-inline: 0;
+		transform: none;
+	}
+
+	/* the whole sheet fits on a laptop screen, with a little air around it;
+	   never wider than the column */
+	.garden {
+		position: relative;
+		width: min(100%, (100svh - 64px) * 595.28 / 841.89);
+		margin-inline: auto;
+	}
+
+	/* white paper in both themes: it is what gets printed */
+	/* measures and inks come from src/lib/garden/sheet.ts, as custom properties */
+	.sheet {
+		position: relative;
+		overflow: hidden;
+		box-sizing: border-box;
+		width: 100%;
+		aspect-ratio: var(--page-ratio);
+		border: 1px solid var(--rule);
+		background: #ffffff;
+		cursor: text;
+	}
+
+	/* laid out once at a fixed size, then scaled: the grid never breaks */
+	.page {
+		position: absolute;
+		inset: 0 auto auto 0;
+		width: var(--page-width);
+		height: var(--page-height);
+		transform-origin: 0 0;
+	}
+
+	/* specific enough to beat the article's .prose pre */
+	.garden .page > * {
+		position: absolute;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-family: 'Courier New', Courier, 'Liberation Mono', monospace;
+		font-variant-ligatures: none;
+	}
+
+	.garden .page pre.layer {
+		left: var(--margin-x);
+		top: var(--margin-y);
+		width: var(--grid-width);
+		overflow: visible;
+		font-size: var(--grid-font);
+		line-height: var(--row-height);
+		letter-spacing: var(--ls1, 0);
+		white-space: pre;
+		pointer-events: none;
+	}
+
+	/* .text draws the words, the textarea on top only shows the caret */
+	.garden .page :is(.text, .type) {
+		left: var(--text-left);
+		box-sizing: border-box;
+		width: var(--text-width);
+		font-size: var(--text-font);
+		font-weight: 700;
+		line-height: var(--line-height);
+		letter-spacing: var(--ls2, 0);
+		text-align: center;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+		word-break: normal;
+		tab-size: 1;
+	}
+
+	.text {
+		color: var(--sheet-ink);
+		pointer-events: none;
+	}
+
+	.type {
+		overflow: hidden;
+		border-radius: 0;
+		outline: 0;
+		color: transparent;
+		caret-color: var(--accent);
+		resize: none;
+	}
+
+	.type::placeholder {
+		color: var(--hint);
+		font-weight: 400;
+		opacity: 1;
+	}
+
+	.type::selection {
+		background: color-mix(in srgb, var(--accent) 20%, transparent);
+		color: transparent;
+	}
+
+	/* on the white sheet, so dark on white in both themes */
+	.actions {
+		--ink: #050505;
+		--paper: #ffffff;
+		--rule: #d4d4d4;
+		position: absolute;
+		inset: auto 0 16px;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 10px;
+		pointer-events: none;
+	}
+
+	.demo .actions button {
+		justify-self: auto;
+		pointer-events: auto;
+	}
+
+	.demo .actions .main {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.demo .actions button:disabled {
+		cursor: default;
+		opacity: 0.4;
+		pointer-events: none;
+	}
+</style>
+
+<script>
+	import { COLS, ROWS } from '../lib/garden/grid';
+	import { LAYERS, letters, type LayerName } from '../lib/garden/letters';
+	import { gardenPdf, UNPRINTABLE } from '../lib/garden/pdf';
+	import { plant, type Char, type Garden } from '../lib/garden/plant';
+	import { CELL_HEIGHT, CELL_WIDTH, GRID_FONT, MARGIN_X, MARGIN_Y, PAGE_WIDTH, px } from '../lib/garden/sheet';
+
+	const MAX_LINES = 9;
+	const TYPING_DELAY = 120;
+	const COLUMN_WIDTH = px(CELL_WIDTH);
+	const ROW_HEIGHT = px(CELL_HEIGHT);
+	const LINE_HEIGHT = 3 * ROW_HEIGHT;
+
+	// Courier is never exactly 0.6em wide: letter-spacing makes up the difference
+	let spacing: number | undefined;
+
+	function measureSpacing() {
+		if (spacing !== undefined) return spacing;
+		const ruler = document.createElement('pre');
+		ruler.textContent = '0'.repeat(100);
+		ruler.style.cssText = `position:absolute;visibility:hidden;margin:0;font:${px(GRID_FONT)}px 'Courier New',Courier,'Liberation Mono',monospace`;
+		document.body.append(ruler);
+		spacing = COLUMN_WIDTH - ruler.getBoundingClientRect().width / 100;
+		ruler.remove();
+		return spacing;
+	}
+
+	const GREETINGS = ['Happy', 'With joy in', 'Blooming in', 'Lost in', 'Good luck with'];
+	const MONTHS = [
+		'jittery january',
+		'freezing february',
+		'muddy march',
+		'airy april',
+		'mellow may',
+		'juicy june',
+		'jazzy july',
+		'almost empty august',
+		'sleepy september',
+		'orange october',
+		'nippy november',
+		'dazzling december',
+	];
+
+	// on the reader's date (client side)
+	function greeting(now = new Date()) {
+		return `${GREETINGS[now.getDate() % GREETINGS.length]} ${MONTHS[now.getMonth()]}`;
+	}
+
+	const newSeed = () => (Math.random() * 1e6) | 0;
+	const clean = (text: string, max: number) =>
+		text.normalize('NFC').replace(/\r|\t/g, ' ').replace(UNPRINTABLE, '').slice(0, max);
+
+	function setupGarden(root: HTMLElement) {
+		if (root.dataset.ready) return;
+		root.dataset.ready = 'true';
+
+		const sheet = root.querySelector<HTMLElement>('[data-sheet]');
+		const page = root.querySelector<HTMLElement>('[data-page]');
+		const shown = root.querySelector<HTMLElement>('[data-shown]');
+		const input = root.querySelector<HTMLTextAreaElement>('[data-input]');
+		const again = root.querySelector<HTMLButtonElement>('[data-again]');
+		const save = root.querySelector<HTMLButtonElement>('[data-save]');
+		if (!sheet || !page || !shown || !input || !again || !save) return;
+		const layers = Object.fromEntries(
+			LAYERS.map((name) => [name, root.querySelector<HTMLElement>(`[data-layer="${name}"]`)!]),
+		) as Record<LayerName, HTMLElement>;
+
+		const offset = measureSpacing();
+		root.style.setProperty('--ls1', `${offset}px`);
+		root.style.setProperty('--ls2', `${offset * 2}px`);
+
+		let seed = newSeed();
+		let text = '';
+		let chars: Char[] = [];
+		let garden: Garden;
+		let timer = 0;
+		let typed = false;
+
+		const scale = () => sheet.clientWidth / px(PAGE_WIDTH);
+
+		// let the browser wrap the text, then ask it where every letter went
+		const layout = (value: string): Char[] => {
+			// a div drops its last empty line, a textarea doesn't
+			shown.textContent = value + (value.endsWith('\n') ? '\u200b' : '');
+			const k = scale();
+			page.style.transform = `scale(${k})`;
+			const box = page.getBoundingClientRect();
+			const top = shown.getBoundingClientRect().top;
+			const node = shown.firstChild;
+			const range = document.createRange();
+			const out: Char[] = [];
+			for (let index = 0; node && index < value.length; index++) {
+				if (value[index] === '\n') continue;
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const rect = range.getBoundingClientRect();
+				if (!rect.width) continue;
+				out.push({
+					char: value[index],
+					index,
+					line: Math.floor((rect.top + rect.height / 2 - top) / k / LINE_HEIGHT),
+					column: Math.round(((rect.left - box.left) / k - px(MARGIN_X)) / COLUMN_WIDTH),
+				});
+			}
+			return out.filter((char) => char.column >= 0 && char.column < COLS - 1);
+		};
+
+		const show = () => {
+			garden = plant(text, chars, seed);
+			const top = `${px(MARGIN_Y) + garden.top * ROW_HEIGHT}px`;
+			shown.style.top = top;
+			input.style.top = top;
+			input.style.height = `${Math.max(LINE_HEIGHT, shown.offsetHeight)}px`;
+			for (const name of LAYERS) {
+				let rows = '';
+				for (let row = 0; row < ROWS; row++) {
+					rows += String.fromCharCode(...garden.layers[name].subarray(row * COLS, (row + 1) * COLS)) + '\n';
+				}
+				layers[name].textContent = rows;
+			}
+			save.disabled = !garden.flowers.length;
+		};
+
+		const update = () => {
+			const value = clean(input.value, input.maxLength);
+			if (value !== input.value) {
+				const caret = input.selectionStart;
+				input.value = value;
+				input.setSelectionRange(caret, caret);
+			}
+			let next = layout(value);
+			// too many lines: refuse the last key
+			if (next.some((char) => char.line >= MAX_LINES) || value.split('\n').length > MAX_LINES) {
+				input.value = text;
+				next = layout(text);
+			} else {
+				text = value;
+			}
+			chars = next;
+			show();
+		};
+
+		const download = () => {
+			const name = (text.match(/[\p{L}\p{N}]+/gu) ?? [])
+				.map((word) => letters(word).map(({ letter }) => letter).join(''))
+				.reduce((file, word) => (file.length + word.length < 40 ? `${file}-${word}` : file), '')
+				.slice(1);
+			const url = URL.createObjectURL(gardenPdf(garden.layers, chars, garden.top));
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `${name || 'garden'}.pdf`;
+			document.body.append(link);
+			link.click();
+			link.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 60000);
+		};
+
+		input.addEventListener('input', () => {
+			typed = true;
+			update();
+		});
+		// the first click selects the example, so typing replaces it
+		input.addEventListener('focus', () => {
+			if (typed) return;
+			typed = true;
+			clearTimeout(timer);
+			input.select();
+		});
+		sheet.addEventListener('mousedown', (event) => {
+			if (event.target === input) return;
+			event.preventDefault();
+			input.focus();
+		});
+		again.addEventListener('click', () => {
+			seed = newSeed();
+			show();
+		});
+		save.addEventListener('click', download);
+
+		new ResizeObserver(() => {
+			page.style.transform = `scale(${scale()})`;
+		}).observe(sheet);
+
+		input.disabled = false;
+		again.disabled = false;
+		show();
+
+		// type the example by itself, once, when the reader gets here
+		const example = root.dataset.example || greeting();
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const typeExample = (length: number) => {
+			if (typed) return;
+			input.value = example.slice(0, length);
+			update();
+			if (length < example.length) timer = window.setTimeout(typeExample, TYPING_DELAY, length + 1);
+		};
+		const seen = new IntersectionObserver(
+			([entry]) => {
+				if (!entry.isIntersecting || typed) return;
+				seen.disconnect();
+				typeExample(still ? example.length : 1);
+			},
+			{ threshold: 0.4 },
+		);
+		seen.observe(sheet);
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-garden]').forEach(setupGarden);
+</script>

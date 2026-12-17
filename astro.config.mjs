@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
+import sitemap from '@astrojs/sitemap';
 
 // Latin subsets cut with pyftsubset from the fontsource files (see README).
 /**
@@ -17,7 +18,7 @@ const local = (file, weight, style = 'normal') => ({
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://alex-boulanger.dev',
-	integrations: [mdx()],
+	integrations: [mdx(), sitemap()],
 	// Shiki highlights at build time; the css-variables theme emits
 	// var(--astro-code-*) instead of colours, set from the palette in ArticleLayout.
 	markdown: { shikiConfig: { theme: 'css-variables' } },

@@ -2,13 +2,13 @@
 import Icon from './Icon.astro';
 import ReleaseTag from './ReleaseTag.astro';
 import { KIND_ICONS } from '../lib/icons';
-import type { Entry } from '../lib/entries';
+import { monthNote, type Entry } from '../lib/entries';
 
 interface Props { entry: Entry }
 const { entry } = Astro.props;
 const external = entry.href.startsWith('https://');
 const date = entry.date.toISOString().slice(0, 10);
-const notes = entry.kind === 'article' ? [date, `${entry.minutes} min`] : entry.technologies;
+const notes = entry.kind === 'article' ? [monthNote(entry.date), `${entry.minutes} min`] : entry.technologies;
 ---
 
 <a href={entry.href} class="row" data-notes={notes?.length ? JSON.stringify(notes) : undefined}>

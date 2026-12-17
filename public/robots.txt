@@ -1,0 +1,5 @@
+# Cloudflare adds its own rules (AI crawlers) in front of this file.
+User-agent: *
+Allow: /
+
+Sitemap: https://alex-boulanger.dev/sitemap-index.xml

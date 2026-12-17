@@ -5,7 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    # daily, 00:17 UTC: new GitHub releases show up within a day
+    - cron: '17 0 * * *'
 
 concurrency:
   group: deploy
@@ -23,18 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4.4.0
+      # bun installs, node runs astro
+      - uses: oven-sh/setup-bun@v2
         with:
-          version: 10.8.1
+          bun-version: 1.2.2
 
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
-      - run: pnpm run build
+      # syncs the content too, so it needs the token for the releases
+      - run: bun run check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - run: bun run build
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

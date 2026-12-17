@@ -46,7 +46,10 @@ type Props = Parameters<typeof Meta>[0];
 			<main>
 				<slot />
 			</main>
-			<footer class="site-footer">personal site, projects and opinions are my own.</footer>
+			<footer class="site-footer">
+				<p><u>personal site</u>. projects and opinions are my own, not my employers.</p>
+				<p><a href="/rss.xml">rss feed</a></p>
+			</footer>
 		</div>
 		<script is:inline>
 			{
@@ -273,10 +276,22 @@ type Props = Parameters<typeof Meta>[0];
 	}
 
 	.site-footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 4px 16px;
 		margin-top: 64px;
 		color: var(--muted);
 		font-family: var(--mono);
 		font-size: 12px;
+	}
+
+	.site-footer p {
+		margin: 0;
+	}
+
+	.site-footer a {
+		color: inherit;
 	}
 
 	code,

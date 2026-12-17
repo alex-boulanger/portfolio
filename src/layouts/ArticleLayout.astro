@@ -3,7 +3,8 @@
  * An article: prose in one readable column, figures and demos break out a
  * little wider on large screens.
  */
-import { getCollection, type CollectionEntry } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import { publishedArticles } from '../lib/articles';
 import { getImage, Picture } from 'astro:assets';
 import Base from './Base.astro';
 import Icon from '../components/Icon.astro';
@@ -20,14 +21,15 @@ const { title, description, publishedAt, updatedAt, hero } = entry.data;
 const date = publishedAt.toISOString().slice(0, 10);
 const minutes = readingMinutes(entry.body);
 const heroSizes = '(max-width: 840px) 100vw, 800px';
-const articles = (await getCollection('articles', ({ data }) => !data.draft))
+const articles = (await publishedArticles())
 	.sort((a, b) => a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf());
 const index = articles.findIndex((article) => article.id === entry.id);
 const next = articles[index + 1] ?? articles[index - 1];
 
 // Link previews want one plain, widely supported file, not AVIF.
-const preview =
-	typeof hero.src === 'string'
+const preview = !hero
+	? undefined
+	: typeof hero.src === 'string'
 		? { src: hero.src, width: hero.width ?? 1200, height: hero.height ?? 630 }
 		: await getImage({ src: hero.src, width: 1200, format: 'jpg', quality: 80 }).then((img) => ({
 				src: img.src,
@@ -40,7 +42,7 @@ const preview =
 	title={`${title}, alex boulanger`}
 	description={description}
 	ogType="article"
-	previewImage={{ ...preview, alt: hero.alt }}
+	previewImage={hero && preview && { ...preview, alt: hero.alt }}
 	publishedAt={publishedAt}
 	updatedAt={updatedAt}
 >
@@ -58,7 +60,7 @@ const preview =
 			<p class="meta"><time datetime={publishedAt.toISOString()}>{date}</time> · {minutes} min read</p>
 		</header>
 
-		<figure class:list={['hero', { 'hero-video': hero.video }]}>
+		{hero && preview && <figure class:list={['hero', { 'hero-video': hero.video }]}>
 			{
 				hero.video ? (
 					<video
@@ -97,7 +99,7 @@ const preview =
 				)
 			}
 			<figcaption>{hero.caption}</figcaption>
-		</figure>
+		</figure>}
 
 		<div class="prose">
 			<slot />

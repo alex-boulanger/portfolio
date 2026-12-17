@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 import { readingMinutes } from './readingTime';
+import { publishedArticles } from './articles';
 
 const NEW_FOR_DAYS = 30;
 
@@ -17,6 +18,9 @@ export type Entry = {
 	isNew: boolean;
 };
 
+/** "2026-12": articles meet in the margin cloud by month, not by day. */
+export const monthNote = (date: Date) => date.toISOString().slice(0, 7);
+
 const isRecent = (date: Date) => {
 	const age = Date.now() - date.valueOf();
 	return age >= 0 && age < NEW_FOR_DAYS * 864e5;
@@ -25,7 +29,7 @@ const isRecent = (date: Date) => {
 /** Projects in editorial order; writing newest first. */
 export async function homepageEntries() {
 	const [articles, projects, releases] = await Promise.all([
-		getCollection('articles', ({ data }) => !data.draft),
+		publishedArticles(),
 		getCollection('projects'),
 		getCollection('releases'),
 	]);

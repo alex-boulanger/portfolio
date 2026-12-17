@@ -7,7 +7,7 @@ project pages with downloads and changelogs live at `/projects/<slug>`.
 ## Stack
 
 - Astro 7 static output
-- pnpm
+- bun
 - Node `>=24`
 - Cloudflare Pages for production hosting
 
@@ -58,25 +58,26 @@ pyftsubset in.woff2 --flavor=woff2 --no-hinting --desubroutinize \
 ## Commands
 
 ```sh
-pnpm install
-pnpm run build
-pnpm run preview
+bun install
+bun run build
+bun run preview
 ```
 
 For local development, prefer Astro background mode:
 
 ```sh
-pnpm astro dev --background
-pnpm astro dev status
-pnpm astro dev logs
-pnpm astro dev stop
+bunx astro dev --background
+bunx astro dev status
+bunx astro dev logs
+bunx astro dev stop
 ```
 
 ## Deploy
 
 Deploys run from GitHub Actions on pushes to `main`, manual dispatches and an
-hourly schedule (minute 17, UTC). Each build fetches releases from GitHub, so new
-versions and edited release notes appear on the next successful scheduled deploy.
+daily schedule (00:17 UTC). Each build fetches releases from GitHub, so new
+versions and edited release notes appear on the next successful scheduled deploy,
+within a day.
 Run the Deploy workflow manually for an immediate refresh. Scheduled workflows
 must be on the default branch and GitHub can delay their execution.
 

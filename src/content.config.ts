@@ -76,7 +76,7 @@ const articles = defineCollection({
 				video: z.string().startsWith("/").optional(),
 				width: z.number().int().positive().optional(),
 				height: z.number().int().positive().optional(),
-			}),
+			}).optional(), // an article whose demo is the picture can skip it
 		}),
 });
 
