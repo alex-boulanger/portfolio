@@ -212,7 +212,9 @@ type Props = Parameters<typeof Meta>[0];
 	   own share of the peak (in em, so phones get the same look), at its own
 	   speed, from its own starting point: random, not a wave. The negative
 	   delay starts every letter mid-swing. Still at rest with reduced motion. */
-	@property --ink {
+	/* Not --ink: that's the colour token, and registering it as a length would
+	   make every var(--ink) colour invalid (SVG strokes vanish, demos break). */
+	@property --ink-blur {
 		syntax: '<length>';
 		inherits: false;
 		initial-value: 0px; /* must be absolute; the real value is set below */
@@ -229,9 +231,9 @@ type Props = Parameters<typeof Meta>[0];
 	}
 
 	.ink-letter {
-		--ink: var(--ink-rest);
+		--ink-blur: var(--ink-rest);
 		display: inline-block;
-		filter: blur(var(--ink)) url(#ink);
+		filter: blur(var(--ink-blur)) url(#ink);
 	}
 
 	/* the hidden copy is for screen readers; keep it out of copy-paste */
@@ -248,10 +250,10 @@ type Props = Parameters<typeof Meta>[0];
 
 	@keyframes ink-focus {
 		from {
-			--ink: var(--ink-rest);
+			--ink-blur: var(--ink-rest);
 		}
 		to {
-			--ink: calc(var(--ink-peak) * var(--p, 1));
+			--ink-blur: calc(var(--ink-peak) * var(--p, 1));
 		}
 	}
 
@@ -267,10 +269,10 @@ type Props = Parameters<typeof Meta>[0];
 	@keyframes ink-pulse {
 		0%,
 		100% {
-			--ink: var(--ink-rest);
+			--ink-blur: var(--ink-rest);
 		}
 		50% {
-			--ink: calc(var(--ink-peak) * var(--p, 1));
+			--ink-blur: calc(var(--ink-peak) * var(--p, 1));
 		}
 	}
 
