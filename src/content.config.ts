@@ -29,6 +29,12 @@ const projects = defineCollection({
 			alt: z.string(),
 			caption: z.string(),
 		}).optional(),
+		// Short muted loops from /public, shown as a grid under the hero.
+		renders: z.array(z.object({
+			video: z.string().startsWith("/"),
+			poster: z.string().startsWith("/").optional(),
+			caption: z.string(),
+		})).default([]),
 	}),
 });
 

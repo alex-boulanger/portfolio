@@ -20,6 +20,8 @@ project pages with downloads and changelogs live at `/projects/<slug>`.
   in a shared cloud shuffled at page load, connected on hover or keyboard focus.
   Touch screens, narrow layouts and pages without JS keep them below each project.
   An `href` links out directly; omit it to generate a project page from Markdown.
+  Project pages can show `renders`: short muted MP4 loops from `public/<project>/`
+  (optional `poster`), in a grid under the hero.
 - Articles (MDX, demos in `src/components/*Demo.astro`): `src/content/articles`.
 - Home page lists are built in `src/lib/entries.ts`.
   Article dates and reading times use the same margin interaction as project

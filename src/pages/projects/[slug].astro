@@ -12,7 +12,7 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const { title, description, source, guide, hero } = entry.data;
+const { title, description, source, guide, hero, renders } = entry.data;
 const { Content } = await render(entry);
 const releases = (await getCollection('releases', ({ data }) => data.project === entry.id))
 	.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
@@ -69,17 +69,51 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 							</a>
 						</li>
 					))}
+					{latest.assets.length === 0 && (
+						<li>
+							<a href={latest.href} class="download-link">
+								<span>view {latest.version} on github ↗</span>
+							</a>
+						</li>
+					)}
 				</ul>
-				{latest.assets.length === 0 && <a href={latest.href}>view release on github ↗</a>}
 				<a class="install-link" href="#install">installation & requirements ↓</a>
 			</section>
 		)}
 
 		{hero && (
 			<figure class="hero">
-				<Image src={hero.src} format="png" alt={hero.alt} loading="eager" />
+				<Image
+					src={hero.src}
+					format="png"
+					alt={hero.alt}
+					loading="eager"
+					widths={[...new Set([700, 1400, 2100, hero.src.width].filter((w) => w <= hero.src.width))]}
+					sizes="(max-width: 760px) 100vw, 700px"
+				/>
 				<figcaption>{hero.caption}</figcaption>
 			</figure>
+		)}
+
+		{renders.length > 0 && (
+			<section class="renders" aria-label="renders">
+				{renders.map((clip) => (
+					<figure>
+						<video
+							src={clip.video}
+							poster={clip.poster}
+							aria-label={clip.caption}
+							autoplay
+							muted
+							loop
+							playsinline
+							controls
+							preload="metadata"
+						/>
+						<figcaption>{clip.caption}</figcaption>
+					</figure>
+				))}
+			</section>
 		)}
 
 		<div class="prose"><Content /></div>
@@ -161,10 +195,24 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 		overflow-wrap: anywhere;
 	}
 	.download-link .meta { flex-shrink: 0; }
+	.install-link { display: block; width: fit-content; }
 	.download-link:is(:hover, :focus-visible) .meta { color: inherit; }
 	.hero { margin-block: 32px; }
 	.hero :global(img) { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
 	figcaption { margin-top: 8px; }
+	.renders {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+		gap: 16px;
+		margin-block: 32px;
+	}
+	.renders video {
+		display: block;
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--rule);
+		background: var(--ink);
+	}
 	.prose { overflow-wrap: anywhere; }
 	.prose :global(:is(p, ul, ol)) { margin: 0 0 1.2em; }
 	.prose :global(:is(ul, ol)) { padding-left: 1.4em; }

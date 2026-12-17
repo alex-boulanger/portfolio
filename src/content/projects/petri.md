@@ -2,7 +2,7 @@
 title: petri
 icon: multimedia
 technologies: [c++17, sdl2, linux arm64]
-description: a 2d field music groovebox for the trimui brick
+description: 2d field music groovebox for the trimui brick
 date: 2026-12-17
 order: 0
 source: https://github.com/alex-boulanger/petri
