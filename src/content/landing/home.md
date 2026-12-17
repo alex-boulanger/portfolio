@@ -6,6 +6,6 @@ description: Product and full-stack developer in Brussels. Side projects and not
 full-stack developer | product engineer
 
 <br />
-a sketchbook, mostly with code.
+a sketchbook, mostly with <mark class="code-highlight">code</mark>.
 
 currently in brussels

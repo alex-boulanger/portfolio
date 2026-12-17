@@ -1,9 +1,10 @@
 ---
 /*
  * The whole design system: a grotesk for reading, a mono for meta (dates,
- * years, tags, code), paper and ink, one accent, hairline rules. The only
- * script is the theme toggle: light/dark follows the system until it's
- * clicked, and the choice is kept in localStorage.
+ * years, tags, code), paper and ink, blue interactions, cyan releases,
+ * hairline rules. The only
+ * script is the theme toggle: light by default, with the choice kept in
+ * localStorage.
  */
 import { Font } from 'astro:assets';
 import Meta from '../components/Meta.astro';
@@ -13,7 +14,7 @@ type Props = Parameters<typeof Meta>[0];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 	<head>
 		<Meta {...Astro.props} />
 		<Font cssVariable="--sans" preload={[{ style: 'normal' }]} />
@@ -39,10 +40,7 @@ type Props = Parameters<typeof Meta>[0];
 			</filter>
 		</svg>
 		<button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false">
-			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-				<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" />
-				<path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" />
-			</svg>
+			<img src="/os/png/display_properties-3.png" alt="" width="16" height="16" />
 		</button>
 		<div class="page">
 			<main>
@@ -54,22 +52,16 @@ type Props = Parameters<typeof Meta>[0];
 			{
 				const root = document.documentElement;
 				const button = document.querySelector('.theme-toggle');
-				const system = matchMedia('(prefers-color-scheme: dark)');
-				const current = () => root.dataset.theme ?? (system.matches ? 'dark' : 'light');
+				const current = () => root.dataset.theme ?? 'light';
 				const sync = () => button.setAttribute('aria-pressed', String(current() === 'dark'));
 				button.addEventListener('click', () => {
 					const next = current() === 'dark' ? 'light' : 'dark';
-					// Landing back on the system's theme forgets the override.
-					const follow = next === (system.matches ? 'dark' : 'light');
-					if (follow) delete root.dataset.theme;
-					else root.dataset.theme = next;
+					root.dataset.theme = next;
 					try {
-						if (follow) localStorage.removeItem('theme');
-						else localStorage.setItem('theme', next);
+						localStorage.setItem('theme', next);
 					} catch {}
 					sync();
 				});
-				system.addEventListener('change', sync);
 				sync();
 			}
 		</script>
@@ -80,38 +72,25 @@ type Props = Parameters<typeof Meta>[0];
 	/* Tokens are 6-digit hex: the article demos read --paper, --ink and
 	   --accent off the root to paint their canvases. */
 	:root {
-		color-scheme: light dark;
-		--paper: #fdfdfd;
+		color-scheme: light;
+		--paper: #dddddd;
 		--ink: #050505;
 		--muted: #6b6b6b;
-		--rule: #e4e4e4;
+		--rule: #d4d4d4;
 		--accent: #0000ff;
 		--on-accent: #ffffff;
+		--release: #02FFFF;
+		--on-release: #050505;
 		--measure: 68ch;
 		--pad: 16px;
-	}
-
-	/* Dark: picked with the toggle (data-theme), or the system's when nothing
-	   was picked. Keep the two blocks in step. */
-	:root[data-theme='light'] {
-		color-scheme: light;
 	}
 
 	:root[data-theme='dark'] {
 		color-scheme: dark;
 		--paper: #1b1b1b;
-		--ink: #fdfdfd;
+		--ink: #dddddd;
 		--muted: #8a8a8a;
 		--rule: #2f2f2f;
-	}
-
-	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme='light']) {
-			--paper: #1b1b1b;
-			--ink: #fdfdfd;
-			--muted: #8a8a8a;
-			--rule: #2f2f2f;
-		}
 	}
 
 	*,
@@ -158,8 +137,7 @@ type Props = Parameters<typeof Meta>[0];
 		max-width: 100%;
 	}
 
-	/* #0000ff is the only colour: anything hovered or selected gets it as a
-	   solid highlight, like a Win9x selection. Same in light and dark. */
+	/* Blue hover and selection, like Win9x. Cyan marks releases and the intro. */
 	::selection {
 		background: var(--accent);
 		color: var(--on-accent);
@@ -195,6 +173,10 @@ type Props = Parameters<typeof Meta>[0];
 		background: none;
 		color: var(--ink);
 		cursor: pointer;
+	}
+
+	.theme-toggle img {
+		image-rendering: pixelated;
 	}
 
 	.theme-toggle:is(:hover, :focus-visible) {

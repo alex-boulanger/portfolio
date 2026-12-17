@@ -1,8 +1,8 @@
 # alex-boulanger.dev
 
-Personal site for Alex Boulanger. One page: a short intro, outbound links
-(CV, GitHub, LinkedIn, Instagram), and a single dated list mixing side projects
-and articles. Articles live at `/writing/<slug>` and may embed interactive demos.
+Personal site for Alex Boulanger. A short intro, outbound links, projects in
+editorial order and writing newest first. Articles live at `/writing/<slug>`;
+project pages with downloads and changelogs live at `/projects/<slug>`.
 
 ## Stack
 
@@ -14,9 +14,24 @@ and articles. Articles live at `/writing/<slug>` and may embed interactive demos
 ## Project
 
 - Intro copy: `src/content/landing/home.md`.
-- Projects (link out to their own subdomains): `src/content/projects`.
+- Projects: `src/content/projects`. `order` controls their home page position.
+  `icon` picks a Win98 icon by name from `public/os/png` (without the size suffix).
+  `technologies` lists the tools used. On wide screens with a mouse, they appear
+  in a shared cloud shuffled at page load, connected on hover or keyboard focus.
+  Touch screens, narrow layouts and pages without JS keep them below each project.
+  An `href` links out directly; omit it to generate a project page from Markdown.
 - Articles (MDX, demos in `src/components/*Demo.astro`): `src/content/articles`.
-- The merged, year-grouped list is built in `src/lib/entries.ts`.
+- Home page lists are built in `src/lib/entries.ts`.
+  Article dates and reading times use the same margin interaction as project
+  technologies; on touch screens and without JS, they appear below each article.
+- GitHub repositories: `src/data/repositories.json` maps project IDs to repositories.
+  Add an entry to connect another project.
+  `src/lib/githubReleases.ts` imports public releases and renders their Markdown
+  at build/dev startup. Drafts are excluded; prereleases are labelled. Downloads
+  point to the original GitHub assets. GitHub is the only source of release notes;
+  nothing is copied into this repository. An API failure stops the build, leaving
+  the last successful deployment online. CI provides `GITHUB_TOKEN` to authenticate
+  API requests; it is optional locally.
 - Product intent in `PRODUCT.md`, visual rules in `DESIGN.md`.
 - Article demo chrome (labels, sliders, buttons) is shared in
   `src/styles/demo.css`; each demo's own `<style>` only draws its picture.
@@ -57,7 +72,11 @@ pnpm astro dev stop
 
 ## Deploy
 
-Deploys run from GitHub Actions on pushes to `main` and manual dispatches.
+Deploys run from GitHub Actions on pushes to `main`, manual dispatches and an
+hourly schedule (minute 17, UTC). Each build fetches releases from GitHub, so new
+versions and edited release notes appear on the next successful scheduled deploy.
+Run the Deploy workflow manually for an immediate refresh. Scheduled workflows
+must be on the default branch and GitHub can delay their execution.
 
 - Platform: Cloudflare Pages.
 - Pages project: `alex-boulanger`.

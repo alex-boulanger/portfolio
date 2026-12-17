@@ -1,0 +1,31 @@
+---
+interface Props {
+	version: string;
+	prerelease?: boolean;
+}
+const { version, prerelease = false } = Astro.props;
+---
+
+<span class="release-tag">
+	{prerelease && <span>pre-release</span>}
+	<span class="release-version">{version}</span>
+</span>
+
+<style>
+	.release-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+		line-height: 1.6;
+		white-space: nowrap;
+	}
+	.release-version {
+		padding: 0 1px;
+		background: var(--release);
+		color: var(--on-release);
+	}
+	:global(a:is(:hover, :focus-visible, [data-related])) .release-tag { color: inherit; }
+</style>

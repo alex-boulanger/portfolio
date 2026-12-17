@@ -30,8 +30,7 @@ if (typeof document !== 'undefined') {
 		syncTheme();
 		surfaces.forEach((surface) => surface.paint());
 	};
-	// The system theme, or the site's toggle (data-theme on <html>).
-	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+	// The site's theme toggle (data-theme on <html>).
 	new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 }
 

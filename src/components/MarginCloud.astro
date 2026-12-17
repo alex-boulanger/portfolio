@@ -1,0 +1,126 @@
+---
+interface Props { items: string[] }
+const items = [...new Set(Astro.props.items)];
+---
+
+<ul class="margin-cloud" data-note-cloud aria-label="connections">
+	{items.map((item) => <li><button type="button" data-note={item}>{item}</button></li>)}
+</ul>
+<svg class="margin-links" data-note-links aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" />
+
+<script>
+	const desktop = matchMedia('(min-width: 1120px) and (hover: hover) and (pointer: fine)');
+	for (const section of document.querySelectorAll<HTMLElement>('[data-margin-cloud]')) {
+		const cloud = section.querySelector<HTMLElement>('[data-note-cloud]')!;
+		const lines = section.querySelector<SVGSVGElement>('[data-note-links]')!;
+		const notes = [...cloud.querySelectorAll<HTMLElement>('[data-note]')];
+		const entries = [...section.querySelectorAll<HTMLAnchorElement>('a[data-notes]')];
+		const entryNotes = new Map(entries.map((entry) => [entry, new Set<string>(JSON.parse(entry.dataset.notes!))]));
+		let hovered: HTMLElement | null = null;
+		let active: HTMLElement | null = null;
+
+		// Shuffle once per page load; hover never changes the layout.
+		for (let i = notes.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[notes[i], notes[j]] = [notes[j], notes[i]];
+		}
+		for (const note of notes) {
+			note.style.setProperty('--offset', `${Math.random() * 28}px`);
+			note.style.setProperty('--angle', `${Math.random() * 18 - 9}deg`);
+			cloud.append(note.parentElement!);
+		}
+
+		function update() {
+			const current = desktop.matches ? active : null;
+			const value = current?.dataset.note;
+			const sources = value ? entries.filter((entry) => entryNotes.get(entry)!.has(value))
+				: current instanceof HTMLAnchorElement ? [current] : [];
+			const selected = value ? new Set([value]) : entryNotes.get(sources[0]) ?? new Set<string>();
+			lines.replaceChildren();
+			cloud.toggleAttribute('data-active', !!current);
+			for (const entry of entries) entry.toggleAttribute('data-related', !!value && sources.includes(entry));
+			for (const note of notes) note.toggleAttribute('data-selected', selected.has(note.dataset.note!));
+			if (!current) return;
+
+			const bounds = section.getBoundingClientRect();
+			for (const link of sources) {
+				const source = link.getBoundingClientRect();
+				const x1 = source.right - bounds.left + 4;
+				const y1 = source.top + source.height / 2 - bounds.top;
+				for (const note of notes.filter((note) => selected.has(note.dataset.note!))) {
+					const target = note.getBoundingClientRect();
+					const x2 = target.left - bounds.left - 4;
+					const y2 = target.top + target.height / 2 - bounds.top;
+					const middle = (x1 + x2) / 2;
+					const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+					path.setAttribute('d', `M${x1},${y1} C${middle},${y1} ${middle},${y2} ${x2},${y2}`);
+					lines.append(path);
+				}
+			}
+		}
+
+		section.addEventListener('pointerover', (event) => {
+			hovered = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-notes], button[data-note]') : null;
+			active = hovered ?? section.querySelector<HTMLElement>('a:focus, button:focus');
+			update();
+		});
+		section.addEventListener('pointerleave', () => {
+			hovered = null;
+			active = section.querySelector<HTMLElement>('a:focus, button:focus');
+			update();
+		});
+		section.addEventListener('focusin', (event) => {
+			active = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-notes], button[data-note]') : null;
+			update();
+		});
+		section.addEventListener('focusout', () => { active = hovered; update(); });
+		window.addEventListener('resize', update);
+		desktop.addEventListener('change', update);
+		document.fonts.ready.then(update);
+		section.dataset.cloudReady = '';
+	}
+</script>
+
+<style>
+	.margin-cloud, .margin-links { display: none; }
+	@media (min-width: 1120px) and (hover: hover) and (pointer: fine) {
+		:global([data-cloud-ready]) .margin-cloud {
+			position: absolute;
+			top: 44px;
+			left: calc(100% + 28px);
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 6px;
+			width: 152px;
+			padding: 0;
+			list-style: none;
+			color: var(--muted);
+			font-family: var(--mono);
+			font-size: 12px;
+		}
+		.margin-cloud button {
+			border: 0;
+			background: none;
+			color: inherit;
+			font: inherit;
+			cursor: help;
+			padding: 2px 4px;
+			white-space: nowrap;
+			transform: translateX(var(--offset)) rotate(var(--angle));
+			transform-origin: left center;
+		}
+		.margin-cloud[data-active] button:not([data-selected]) { opacity: 0.35; }
+		.margin-cloud button[data-selected] { background: var(--accent); color: var(--on-accent); }
+		:global([data-cloud-ready]) .margin-links {
+			position: absolute;
+			inset: 0;
+			display: block;
+			width: 100%;
+			height: 100%;
+			overflow: visible;
+			pointer-events: none;
+			color: var(--accent);
+		}
+	}
+</style>

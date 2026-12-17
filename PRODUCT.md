@@ -14,13 +14,23 @@ want to see what else exists and open it. Often on a phone.
 
 ## Shape
 
-- `/`: one-line intro, outbound links, then one history list of projects and
-  articles together, newest first, grouped by year. Each row: icon, title,
-  one-line description, tag (`article` or `project ↗`).
+- `/`: one-line intro, outbound links, then projects in editorial order and
+  writing newest first. Rows show an icon, title and short
+  description. Versioned projects show their current release; external projects
+  show an outbound arrow.
+- On wide screens with a mouse, shuffled notes sit in the right margin:
+  technologies for projects, publication dates and reading times for articles.
+  Hovering or focusing an entry connects it to its notes; doing the same on a
+  note highlights all matching entries, with a help cursor. Touch screens, narrow
+  layouts and pages without JavaScript show the notes under each entry instead.
 - `/writing/<slug>`: an article. Interactive demos are allowed here, and only
   here.
-- Projects are not hosted here. Each links out to its own subdomain, and that
-  is where the weird and arty presentation belongs.
+- `/projects/<slug>`: a short presentation, screenshots, downloads, installation
+  and changelog for projects that need a home. Small web projects can still link
+  directly to their own subdomains.
+- Release files and notes live on GitHub. The site imports them at build time,
+  including prereleases, and rebuilds hourly to pick up changes. No release notes
+  are stored in the repository.
 - Old routes (`/personal-projects`, `/writing`, `/works`) redirect to `/`.
 
 ## Facts
@@ -34,15 +44,15 @@ want to see what else exists and open it. Often on a phone.
 
 1. **The work carries the personality, not the portfolio.** The site stays
    plain so the projects stand out.
-2. **Fast by default.** The home page ships no JavaScript; the only extra
-   weight is three small self-hosted font files (~60 KB, cached).
-   Any JS belongs to a specific article demo, which runs only while visible.
+2. **Fast by default.** The home page uses a small script for the margin notes
+   and the theme toggle. No client framework. Article demos run only
+   while visible.
 3. **Never pad.** Add an entry only when there is something real to open. A
    short list is fine.
 4. **Voice:** first person, lowercase, plain. No marketing tone.
 
 ## Accessibility
 
-- Light and dark follow the OS (`prefers-color-scheme`).
+- Light by default; the theme toggle remembers the reader's choice.
 - Demos respect `prefers-reduced-motion` and pause when off screen.
 - Nothing depends on hover.

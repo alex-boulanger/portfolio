@@ -1,7 +1,6 @@
 import { getCollection } from 'astro:content';
 import { readingMinutes } from './readingTime';
 
-/** How long an entry counts as new after it is published. */
 const NEW_FOR_DAYS = 30;
 
 export type Entry = {
@@ -9,37 +8,57 @@ export type Entry = {
 	title: string;
 	description: string;
 	href: string;
+	icon?: string;
+	technologies?: string[];
 	date: Date;
-	/** Articles only: estimated reading time. */
 	minutes?: number;
-	/** Published within the last NEW_FOR_DAYS, as of the build. */
+	version?: string;
+	prerelease?: boolean;
 	isNew: boolean;
 };
 
-const isRecent = (date: Date) => Date.now() - date.valueOf() < NEW_FOR_DAYS * 864e5;
+const isRecent = (date: Date) => {
+	const age = Date.now() - date.valueOf();
+	return age >= 0 && age < NEW_FOR_DAYS * 864e5;
+};
 
-/** Articles and projects as one history, newest first, grouped by year. */
-export async function history(): Promise<[number, Entry[]][]> {
-	const articles = await getCollection('articles', ({ data }) => !data.draft);
-	const projects = await getCollection('projects');
+/** Projects in editorial order; writing newest first. */
+export async function homepageEntries() {
+	const [articles, projects, releases] = await Promise.all([
+		getCollection('articles', ({ data }) => !data.draft),
+		getCollection('projects'),
+		getCollection('releases'),
+	]);
+	releases.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 
-	const entries: Entry[] = [
-		...articles.map(({ id, data, body }) => ({
-			kind: 'article' as const,
+	const projectEntries: Entry[] = projects
+		.sort((a, b) => a.data.order - b.data.order || b.data.date.valueOf() - a.data.date.valueOf())
+		.map(({ id, data }) => {
+			const latest = releases.find((release) => release.data.project === id)?.data;
+			return {
+				kind: 'project',
+				title: data.title,
+				description: data.description,
+				href: data.href ?? `/projects/${id}/`,
+				icon: data.icon,
+				technologies: data.technologies,
+				date: data.date,
+				version: latest?.version,
+				prerelease: latest?.prerelease,
+				isNew: isRecent(data.date),
+			};
+		});
+
+	const writing: Entry[] = articles
+		.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf())
+		.map(({ id, data, body }) => ({
+			kind: 'article',
 			title: data.title,
 			description: data.description,
-			href: `/writing/${id}`,
+			href: `/writing/${id}/`,
 			date: data.publishedAt,
 			minutes: readingMinutes(body),
 			isNew: isRecent(data.publishedAt),
-		})),
-		...projects.map(({ data }) => ({ kind: 'project' as const, ...data, isNew: isRecent(data.date) })),
-	].sort((a, b) => b.date.valueOf() - a.date.valueOf());
-
-	const years = new Map<number, Entry[]>();
-	for (const entry of entries) {
-		const year = entry.date.getUTCFullYear();
-		years.set(year, [...(years.get(year) ?? []), entry]);
-	}
-	return [...years];
+		}));
+	return { projects: projectEntries, writing };
 }

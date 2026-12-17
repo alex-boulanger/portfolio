@@ -37,7 +37,7 @@ const preview =
 ---
 
 <Base
-	title={`${title} — alex boulanger`}
+	title={`${title}, alex boulanger`}
 	description={description}
 	ogType="article"
 	previewImage={{ ...preview, alt: hero.alt }}
@@ -130,6 +130,7 @@ const preview =
 		color: var(--ink);
 		text-decoration: none;
 	}
+	.crumbs a:is(:hover, :focus-visible) { color: var(--on-accent); }
 
 	h1 {
 		font-size: clamp(30px, 5vw, 44px);
@@ -255,24 +256,13 @@ const preview =
 	}
 
 	/* Same roles, lifted so they read on the dark paper (pure #0000ff doesn't):
-	   constants stay the strongest blue, keywords go pale and quiet. Dark is the
-	   toggle's choice, or the system's when nothing was picked. */
+	   constants stay the strongest blue, keywords go pale and quiet. */
 	:global(:root[data-theme='dark']) .prose {
 		--astro-code-token-constant: oklch(from var(--accent) 0.66 0.2 h);
 		--astro-code-token-keyword: oklch(from var(--accent) 0.86 0.05 calc(h - 10));
 		--astro-code-token-function: oklch(from var(--accent) 0.72 0.14 calc(h - 6));
 		--astro-code-token-string: oklch(from var(--accent) 0.82 0.08 calc(h - 22));
 		--astro-code-token-link: var(--astro-code-token-constant);
-	}
-
-	@media (prefers-color-scheme: dark) {
-		:global(:root:not([data-theme='light'])) .prose {
-			--astro-code-token-constant: oklch(from var(--accent) 0.66 0.2 h);
-			--astro-code-token-keyword: oklch(from var(--accent) 0.86 0.05 calc(h - 10));
-			--astro-code-token-function: oklch(from var(--accent) 0.72 0.14 calc(h - 6));
-			--astro-code-token-string: oklch(from var(--accent) 0.82 0.08 calc(h - 22));
-			--astro-code-token-link: var(--astro-code-token-constant);
-		}
 	}
 
 	.prose :global(h2) {

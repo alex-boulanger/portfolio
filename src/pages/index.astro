@@ -1,17 +1,21 @@
 ---
 import { getEntry, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { history } from '../lib/entries';
+import { homepageEntries } from '../lib/entries';
 import Icon from '../components/Icon.astro';
+import EntryRow from '../components/EntryRow.astro';
+import MarginCloud from '../components/MarginCloud.astro';
 import InkText from '../components/InkText.astro';
-import { KIND_ICONS } from '../lib/icons';
 import { links } from '../lib/links';
 
 const home = await getEntry('landing', 'home');
 if (!home) throw new Error('Missing landing content');
 const { Content } = await render(home);
-const years = await history();
-const LIST_ICON = 24;
+const { projects, writing } = await homepageEntries();
+const technologies = [...new Set(projects.flatMap((project) => project.technologies ?? []))];
+const writingNotes = writing.flatMap((entry) => [
+	entry.date.toISOString().slice(0, 10), `${entry.minutes} min`,
+]);
 ---
 
 <Base description={home.data.description}>
@@ -34,45 +38,20 @@ const LIST_ICON = 24;
 		</nav>
 	</header>
 
-	<section aria-labelledby="history">
-		<h2 id="history" class="visually-hidden">things i've made, newest first</h2>
-		{
-			years.map(([year, entries]) => (
-				<section class="year" aria-labelledby={`year-${year}`}>
-					<h3 id={`year-${year}`}>{year}</h3>
-					<ul>
-						{entries.map((entry) => (
-							<li>
-								<a href={entry.href} class="row">
-									<Icon name={KIND_ICONS[entry.kind]} size={LIST_ICON} />
-									<span class="title">
-										{entry.title}
-										{entry.isNew && (
-											<span class="new">
-												<span class="visually-hidden">(new)</span>
-											</span>
-										)}
-									</span>
-									<span class="tag">
-										{entry.kind === 'project' ? (
-											<>
-												project <span aria-hidden="true">↗</span>
-												<span class="visually-hidden">(external)</span>
-											</>
-										) : (
-											<>
-												article · {entry.minutes} min<span class="visually-hidden"> read</span>
-											</>
-										)}
-									</span>
-									<span class="desc">{entry.description}</span>
-								</a>
-							</li>
-						))}
-					</ul>
-				</section>
-			))
-		}
+	<section class="projects" data-margin-cloud aria-labelledby="projects">
+		<h2 id="projects">projects</h2>
+		<ul class="project-list">
+			{projects.map((entry) => <li><EntryRow entry={entry} /></li>)}
+		</ul>
+		<MarginCloud items={technologies} />
+	</section>
+
+	<section class="writing" data-margin-cloud aria-labelledby="writing">
+		<h2 id="writing">writing</h2>
+		<ul class="writing-list">
+			{writing.map((entry) => <li><EntryRow entry={entry} /></li>)}
+		</ul>
+		<MarginCloud items={writingNotes} />
 	</section>
 </Base>
 
@@ -103,6 +82,26 @@ const LIST_ICON = 24;
 		color: var(--ink);
 	}
 
+	.lede :global(.code-highlight) {
+		position: relative;
+		display: inline-block;
+		isolation: isolate;
+		background: none;
+		color: var(--on-release);
+	}
+	.lede :global(.code-highlight)::after {
+		content: '';
+		position: absolute;
+		left: -2px;
+		right: -2px;
+		bottom: 0.2em;
+		height: 0.9em;
+		z-index: -1;
+		background: var(--release);
+		transform: rotate(-5deg);
+		pointer-events: none;
+	}
+
 	.links {
 		display: flex;
 		flex-wrap: wrap;
@@ -112,89 +111,39 @@ const LIST_ICON = 24;
 		list-style: none;
 	}
 
-	.links a,
-	.row {
+	.links a {
 		text-decoration: none;
 	}
 
-	.year {
-		display: grid;
-		grid-template-columns: 6ch minmax(0, 1fr);
-		gap: 0 16px;
-		border-top: 1px solid var(--rule);
-	}
-
-	h3 {
-		padding: 12px 0;
+	h2 {
+		padding-bottom: 12px;
 		font-family: var(--mono);
 		font-size: 13px;
 		font-weight: 400;
-		line-height: 24px;
 		color: var(--muted);
+		border-bottom: 1px solid var(--rule);
 	}
 
-	.year ul {
+	.writing { margin-top: 56px; }
+	.projects, .writing { position: relative; }
+	@media (min-width: 1120px) and (hover: hover) and (pointer: fine) {
+		/* Balance the lists and their right-margin notes around the page centre. */
+		.projects[data-cloud-ready], .writing[data-cloud-ready] {
+			transform: translateX(-80px);
+		}
+	}
+
+	.project-list,
+	.writing-list {
 		padding: 0;
 		list-style: none;
 	}
 
-	.year li + li {
-		border-top: 1px solid var(--rule);
-	}
-
-	.row {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 2px 10px;
-		margin-inline: -8px;
-		padding: 12px 8px;
-	}
-
-	.title {
-		font-weight: 500;
-	}
-
-	.tag {
-		color: var(--muted);
-		font-family: var(--mono);
-		font-size: 12px;
-	}
-
-	.desc {
-		grid-column: 2 / -1;
-		color: var(--muted);
-	}
-
-	.row:is(:hover, :focus-visible) :is(.tag, .desc) {
-		color: inherit;
-	}
-
-	/* published in the last 30 days: the favicon's blue dot */
-	.new {
-		display: inline-block;
-		width: 6px;
-		height: 6px;
-		margin-left: 8px;
-		border-radius: 50%;
-		background: var(--accent);
-		vertical-align: middle;
-	}
-
-	.row:is(:hover, :focus-visible) .new {
-		background: var(--on-accent);
-	}
+	.project-list li + li,
+	.writing-list li + li { border-top: 1px solid var(--rule); }
 
 	@media (max-width: 520px) {
-		.year {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
-		h3 {
-			padding-bottom: 0;
-		}
-
-		.year li + li {
+		.writing-list li + li {
 			border-top-style: dotted;
 		}
 	}

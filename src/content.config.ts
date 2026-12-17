@@ -1,6 +1,7 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
+import { githubReleases } from "./lib/githubReleases";
 
 const landing = defineCollection({
 	loader: glob({ pattern: "*.md", base: "./src/content/landing" }),
@@ -10,14 +11,40 @@ const landing = defineCollection({
 	}),
 });
 
-// Side projects live on their own subdomains; the site only lists and links them.
+// Projects without an external href get a page at /projects/<id>.
 const projects = defineCollection({
 	loader: glob({ pattern: "*.md", base: "./src/content/projects" }),
-	schema: z.object({
+	schema: ({ image }) => z.object({
 		title: z.string(),
 		description: z.string(),
-		href: z.url(),
+		href: z.url().optional(),
+		icon: z.string().default('url_102'),
+		technologies: z.array(z.string()).default([]),
 		date: z.coerce.date(),
+		order: z.number().int().default(100),
+		source: z.url().optional(),
+		guide: z.url().optional(),
+		hero: z.object({
+			src: image(),
+			alt: z.string(),
+			caption: z.string(),
+		}).optional(),
+	}),
+});
+
+const releases = defineCollection({
+	loader: githubReleases,
+	schema: z.object({
+		project: z.string(),
+		version: z.string(),
+		date: z.coerce.date(),
+		href: z.url(),
+		prerelease: z.boolean(),
+		assets: z.array(z.object({
+			name: z.string(),
+			href: z.url(),
+			size: z.number().nonnegative(),
+		})),
 	}),
 });
 
@@ -47,4 +74,4 @@ const articles = defineCollection({
 		}),
 });
 
-export const collections = { landing, projects, articles };
+export const collections = { landing, projects, articles, releases };

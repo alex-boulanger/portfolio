@@ -1,0 +1,195 @@
+---
+import { getCollection, render } from 'astro:content';
+import { getImage, Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import InkText from '../../components/InkText.astro';
+import ReleaseTag from '../../components/ReleaseTag.astro';
+
+export async function getStaticPaths() {
+	const projects = await getCollection('projects', ({ data }) => !data.href);
+	return projects.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { title, description, source, guide, hero } = entry.data;
+const { Content } = await render(entry);
+const releases = (await getCollection('releases', ({ data }) => data.project === entry.id))
+	.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const latest = releases[0]?.data;
+const changelog = await Promise.all(releases.map(async (release) => ({
+	...release,
+	Content: (await render(release)).Content,
+})));
+const dateLabel = (date: Date) => date.toISOString().slice(0, 10);
+const sizeLabel = (size: number) => size < 1e6 ? `${Math.ceil(size / 1e3)} kB` : `${(size / 1e6).toFixed(1)} MB`;
+const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'png' });
+---
+
+<Base
+	title={`${title} | alex boulanger`}
+	description={description}
+	previewImage={hero && preview ? {
+		src: preview.src, alt: hero.alt,
+		width: Number(preview.attributes.width), height: Number(preview.attributes.height),
+	} : undefined}
+>
+	<article>
+		<nav class="crumbs" aria-label="breadcrumb">
+			<a href="/">alex boulanger</a>
+			<span aria-hidden="true">/</span>
+			<Icon name={entry.data.icon} />
+			<span aria-current="page">{title}</span>
+		</nav>
+
+		<header>
+			<div class="title-line">
+				<h1><InkText text={title} /></h1>
+				{latest && <ReleaseTag version={latest.version} prerelease={latest.prerelease} />}
+			</div>
+			<p class="dek">{description}</p>
+			<nav class="links" aria-label="project">
+				{guide && <a href={guide}>guide ↗</a>}
+				{source && <a href={source}>source ↗</a>}
+				{latest && <a href="#changelog">changelog ↓</a>}
+			</nav>
+		</header>
+
+		{latest && (
+			<section class="download" aria-label="latest release">
+				<p class="meta">
+					released <time datetime={latest.date.toISOString()}>{dateLabel(latest.date)}</time>
+				</p>
+				<ul class="downloads">
+					{latest.assets.map((asset) => (
+						<li>
+							<a href={asset.href} class="download-link">
+								<span>↓ download {latest.assets.length === 1 ? latest.version : asset.name}</span>
+								<span class="meta">{sizeLabel(asset.size)}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+				{latest.assets.length === 0 && <a href={latest.href}>view release on github ↗</a>}
+				<a class="install-link" href="#install">installation & requirements ↓</a>
+			</section>
+		)}
+
+		{hero && (
+			<figure class="hero">
+				<Image src={hero.src} format="png" alt={hero.alt} loading="eager" />
+				<figcaption>{hero.caption}</figcaption>
+			</figure>
+		)}
+
+		<div class="prose"><Content /></div>
+
+		{changelog.length > 0 && (
+			<section class="changelog" aria-labelledby="changelog">
+				<h2 id="changelog">changelog</h2>
+				{changelog.map(({ data, Content: Notes }, index) => (
+					<details open={index === 0}>
+						<summary>
+							<span>{data.version}{data.prerelease && <span class="meta"> · pre-release</span>}</span>
+							<time class="meta" datetime={data.date.toISOString()}>{dateLabel(data.date)}</time>
+						</summary>
+						<div class="release-notes prose"><Notes /></div>
+						<div class="release-links">
+							<a href={data.href}>view on github ↗</a>
+							{data.assets.map((asset) => <a href={asset.href}>↓ {asset.name}</a>)}
+						</div>
+					</details>
+				))}
+			</section>
+		)}
+
+		<footer class="end"><a href="/#projects">← all projects</a></footer>
+	</article>
+</Base>
+
+<style>
+	.crumbs {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: clamp(40px, 8vw, 72px);
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 13px;
+	}
+	.crumbs a { color: var(--ink); text-decoration: none; }
+	.crumbs a:is(:hover, :focus-visible) { color: var(--on-accent); }
+	.title-line {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px 16px;
+	}
+	h1 {
+		font-size: clamp(30px, 5vw, 44px);
+		font-weight: 500;
+		line-height: 1.08;
+		letter-spacing: -0.02em;
+	}
+	.dek { margin-top: 12px; color: var(--muted); font-size: 19px; line-height: 1.4; }
+	.links, .release-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+	.links { margin-top: 20px; }
+	.links a, .release-links a, .end a { text-decoration: none; }
+	.meta, figcaption, .install-link {
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+	.download {
+		margin-top: 32px;
+		padding-block: 16px;
+		border-block: 1px solid var(--rule);
+	}
+	.downloads { margin-block: 12px; padding: 0; list-style: none; }
+	.downloads li + li { margin-top: 8px; }
+	.download-link {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 16px;
+		padding: 10px 12px;
+		border: 1px solid var(--ink);
+		font-weight: 500;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+	.download-link .meta { flex-shrink: 0; }
+	.download-link:is(:hover, :focus-visible) .meta { color: inherit; }
+	.hero { margin-block: 32px; }
+	.hero :global(img) { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+	figcaption { margin-top: 8px; }
+	.prose { overflow-wrap: anywhere; }
+	.prose :global(:is(p, ul, ol)) { margin: 0 0 1.2em; }
+	.prose :global(:is(ul, ol)) { padding-left: 1.4em; }
+	.prose :global(li + li) { margin-top: 0.4em; }
+	.prose :global(li > p) { margin-bottom: 0.4em; }
+	h2, .prose :global(h2) {
+		margin: 48px 0 16px;
+		font-size: 24px;
+		font-weight: 500;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+	.prose :global(h3) { margin: 28px 0 12px; font-size: inherit; font-weight: 500; }
+	.prose :global(code) { font-size: 0.85em; }
+	.prose :global(pre) { overflow-x: auto; padding: 16px; border: 1px solid var(--rule); }
+	.prose :global(a) { text-decoration-color: var(--accent); text-underline-offset: 3px; }
+	details { border-top: 1px solid var(--rule); }
+	details:last-child { border-bottom: 1px solid var(--rule); }
+	summary { padding-block: 16px; cursor: pointer; font-weight: 500; }
+	summary > time { float: right; margin-left: 12px; }
+	summary:is(:hover, :focus-visible) { color: var(--accent); }
+	.release-notes { padding-top: 8px; }
+	.release-links { padding-bottom: 24px; font-family: var(--mono); font-size: 12px; }
+	.end { margin-top: 64px; }
+	@media (max-width: 380px) {
+		summary > time { float: none; display: block; margin: 4px 0 0 18px; }
+	}
+</style>

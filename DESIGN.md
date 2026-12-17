@@ -11,9 +11,13 @@ without its chrome.
   breadcrumbs, code and the footer. Subset files in `src/assets/fonts`, wired
   through Astro's fonts API (`astro.config.mjs`), which preloads them and
   generates metric-matched fallbacks so text doesn't shift when they load.
-- **Paper, ink, one accent.** Tokens are in `src/layouts/Base.astro`:
-  `--paper`, `--ink`, `--muted`, `--rule`, `--accent` (`#0000ff`, the only colour, same in
-  light and dark). Hover and selection are a solid `#0000ff` block with white
+- **Paper, ink, blue interactions and cyan highlights.** Tokens are in
+  `src/layouts/Base.astro`: `--paper`, `--ink`, `--muted`, `--rule`,
+  `--accent` (`#0000ff`) and `--release` (`#02FFFF`), the same in both themes.
+  Release versions have a cyan background, dark text (`--on-release`) and
+  `0 1px` padding; prerelease status appears before them in muted text.
+  The word "code" in the intro has a thin, slightly tilted cyan highlight.
+  Hover and selection are a solid `#0000ff` block with white
   text, like a Win9x selection, so it stays readable on dark paper. Hover and
   keyboard focus apply the highlight immediately. Keep the tokens as 6-digit
   hex, because the article
@@ -30,4 +34,4 @@ without its chrome.
   previous version, and it was too busy.
 - No background animation, no page-transition router, no decorative JS.
 - No images on the home page.
-- No colourful palettes. Colour belongs to the projects and article figures.
+- No extra UI colours beyond the blue interaction and cyan release tokens.

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
 
 concurrency:
   group: deploy
@@ -33,6 +35,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Read Cloudflare Pages project name
         id: pages

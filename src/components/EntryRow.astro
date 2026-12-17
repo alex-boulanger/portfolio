@@ -1,0 +1,91 @@
+---
+import Icon from './Icon.astro';
+import ReleaseTag from './ReleaseTag.astro';
+import { KIND_ICONS } from '../lib/icons';
+import type { Entry } from '../lib/entries';
+
+interface Props { entry: Entry }
+const { entry } = Astro.props;
+const external = entry.href.startsWith('https://');
+const date = entry.date.toISOString().slice(0, 10);
+const notes = entry.kind === 'article' ? [date, `${entry.minutes} min`] : entry.technologies;
+---
+
+<a href={entry.href} class="row" data-notes={notes?.length ? JSON.stringify(notes) : undefined}>
+	<Icon name={entry.icon ?? KIND_ICONS[entry.kind]} size={24} />
+	<span class="title">
+		{entry.title}
+		{entry.isNew && <span class="new"><span class="visually-hidden">(new)</span></span>}
+	</span>
+	<span class="tag">
+		{entry.version ? (
+			<ReleaseTag version={entry.version} prerelease={entry.prerelease} />
+		) : null}
+		{external && <><span aria-hidden="true"> ↗</span><span class="visually-hidden"> (external)</span></>}
+	</span>
+	<span class="desc">{entry.description}</span>
+	{entry.kind === 'article' && (
+		<span class="reading-meta">
+			<time datetime={entry.date.toISOString()}>{date}</time> · {entry.minutes} min<span class="visually-hidden"> read</span>
+		</span>
+	)}
+	{entry.technologies?.length ? (
+		<span class="technologies">
+			<span class="visually-hidden">built with </span>{entry.technologies.join(' / ')}
+		</span>
+	) : null}
+</a>
+
+<style>
+	.row {
+		position: relative;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 2px 10px;
+		margin-inline: -8px;
+		padding: 12px 8px;
+		text-decoration: none;
+	}
+	.title { font-weight: 500; }
+	.tag {
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+	.desc {
+		grid-column: 2 / -1;
+		color: var(--muted);
+	}
+	.technologies, .reading-meta {
+		grid-column: 2 / -1;
+		margin-top: 4px;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 11px;
+	}
+	.row[data-related] { background: var(--accent); color: var(--on-accent); }
+	.row:is(:hover, :focus-visible, [data-related]) :is(.tag, .desc, .technologies, .reading-meta) { color: inherit; }
+	@media (min-width: 1120px) and (hover: hover) and (pointer: fine) {
+		/* Keep each entry's metadata available to screen readers. */
+		:global([data-cloud-ready]) :is(.technologies, .reading-meta) {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: 0;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+	.new {
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		margin-left: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		vertical-align: middle;
+	}
+	.row:is(:hover, :focus-visible, [data-related]) .new { background: var(--on-accent); }
+</style>
