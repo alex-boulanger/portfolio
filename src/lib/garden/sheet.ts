@@ -30,7 +30,7 @@ export const INK = {
 	stems: '#999999',
 	hint: '#707070',
 	/** the tip of a petal; the heart is black */
-	tip: '#949494',
+	tip: '#c8c8c8',
 };
 
 /** The greys from the tip (tone-1) to the heart (tone-TONES, black). */

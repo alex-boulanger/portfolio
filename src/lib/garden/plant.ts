@@ -401,8 +401,9 @@ function drawFlower(flower: Flower, halo: Uint8Array, out: Uint8Array, tones: Ui
 				}
 				if (code) {
 					out[index] = code;
-					// dark at the heart, paler towards the tip: t is 0 at the heart, 1 at the tip
-					tones[index] = clamp(TONES - Math.floor(t * TONES), 1, TONES);
+					// dark at the heart, paler towards the tip: t is 0 at the heart, 1 at the tip;
+					// squared so the dark holds through the first half of the petal
+					tones[index] = clamp(TONES - Math.floor(t * t * TONES), 1, TONES);
 					break;
 				}
 			}
