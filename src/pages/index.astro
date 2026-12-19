@@ -61,20 +61,24 @@ const writingNotes = writing.flatMap((entry) => [
 	}
 
 	/* The name at article-title size, with the icon's own 32px drawing
-	   centred on it. */
+	   centred on its first line (it wraps on phones). */
 	h1 {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 14px;
-		font-size: clamp(30px, 5vw, 44px);
+		font-size: var(--title-size);
 		font-weight: 500;
-		line-height: 1.08;
-		letter-spacing: -0.02em;
+		line-height: 1.02;
+		letter-spacing: -0.035em;
+	}
+
+	h1 > :global(.icon) {
+		margin-top: calc((1.02em - 32px) / 2);
 	}
 
 	.lede {
 		max-width: 56ch;
-		margin-top: 4px;
+		margin-top: 16px;
 		color: var(--muted);
 	}
 

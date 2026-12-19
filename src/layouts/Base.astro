@@ -8,6 +8,7 @@
  */
 import { Font } from 'astro:assets';
 import Meta from '../components/Meta.astro';
+import { heatMatrix, heatTable } from '../lib/heat';
 
 type Props = Parameters<typeof Meta>[0];
 
@@ -29,14 +30,32 @@ type Props = Parameters<typeof Meta>[0];
 		</script>
 	</head>
 	<body>
-		<!-- the edge half of the ink effect (InkText): CSS blurs, this cuts the blur back
-		     to a soft-but-firm edge (a steep ramp, not a step, so it stays smooth).
-		     intercept = 0.5 - slope/2 + weight × slope; weight 0.16 makes letters a bit bolder -->
+		<!-- the heat half of the ink effect (InkText). CSS blurs a letter, so its alpha is
+		     high in the core and low at the rim. The letter's own colour isn't one: red is
+		     how hot it is (0 = ink), green is its place in the drifting spectrum.
+		     1. edge: cut the blur back to a soft-but-firm edge (a steep ramp, not a step).
+		        intercept = 0.5 - slope/2 + weight × slope; weight 0.16 makes letters a bit bolder
+		     2. heat: look up the spectrum, at the rim only (the maths is in lib/heat.ts)
+		     3. lay the heat over plain ink, inside the edge
+		     The region is oversized on purpose: Safari shifts a letter sideways when its
+		     blur spills out of it, and an "l" is narrow. -->
 		<svg class="ink-defs" aria-hidden="true" focusable="false" width="0" height="0">
-			<filter id="ink" color-interpolation-filters="sRGB">
-				<feComponentTransfer>
+			<filter id="ink" x="-150%" y="-40%" width="400%" height="180%" color-interpolation-filters="sRGB">
+				<feComponentTransfer in="SourceGraphic" result="edge">
 					<feFuncA type="linear" slope="8" intercept="-2.22" />
 				</feComponentTransfer>
+				<feColorMatrix in="SourceGraphic" values={heatMatrix} />
+				<feComponentTransfer result="heat">
+					<feFuncR type="table" tableValues={heatTable(0)} />
+					<feFuncG type="table" tableValues={heatTable(1)} />
+					<feFuncB type="table" tableValues={heatTable(2)} />
+				</feComponentTransfer>
+				<feFlood class="ink-flood" result="ink" />
+				<feMerge>
+					<feMergeNode in="ink" />
+					<feMergeNode in="heat" />
+				</feMerge>
+				<feComposite in2="edge" operator="in" />
 			</filter>
 		</svg>
 		<button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false">
@@ -86,6 +105,7 @@ type Props = Parameters<typeof Meta>[0];
 		--on-release: #050505;
 		--measure: 68ch;
 		--pad: 16px;
+		--title-size: clamp(44px, 15vw, 84px);
 	}
 
 	:root[data-theme='dark'] {
@@ -191,12 +211,13 @@ type Props = Parameters<typeof Meta>[0];
 		display: none;
 	}
 
-	/* Ink focus for big titles (InkText): each letter is blurred, then #ink
-	   cuts the blur back to an edge, so it reads as ink soaking in and drying
-	   rather than a camera blur. Each letter drifts between the rest and its
-	   own share of the peak (in em, so phones get the same look), at its own
-	   speed, from its own starting point: random, not a wave. The negative
-	   delay starts every letter mid-swing. Still at rest with reduced motion. */
+	/* Big titles (InkText). Sharp letters are plain ink; as one loses focus it
+	   heats up at the rim. Focus is random: each letter drifts between the rest
+	   and its own share of the peak (in em, so it scales with the title), at
+	   its own speed, from its own starting point. Colour is not: one spectrum
+	   drifts through the whole title (--ink-hue), so neighbours stay related.
+	   The negative delays start everything mid-way. Reduced motion: still,
+	   plain ink. */
 	/* Not --ink: that's the colour token, and registering it as a length would
 	   make every var(--ink) colour invalid (SVG strokes vanish, demos break). */
 	@property --ink-blur {
@@ -205,10 +226,24 @@ type Props = Parameters<typeof Meta>[0];
 		initial-value: 0px; /* must be absolute; the real value is set below */
 	}
 
+	@property --ink-heat {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
+
+	/* the letter's place in the spectrum, 0 to 1 and round again */
+	@property --ink-hue {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
+
 	.ink-text {
-		--ink-rest: 0.04em;
+		--ink-drift: 28s; /* for the spectrum to come round */
+		--ink-rest: 0.03em;
 		--ink-peak: 0.12em;
-		--ink-swing: 4s;
+		--ink-swing: 6.5s;
 	}
 
 	.ink-word {
@@ -216,9 +251,11 @@ type Props = Parameters<typeof Meta>[0];
 	}
 
 	.ink-letter {
-		--ink-blur: var(--ink-rest);
 		display: inline-block;
-		filter: blur(var(--ink-blur)) url(#ink);
+	}
+
+	.ink-flood {
+		flood-color: var(--ink);
 	}
 
 	/* the hidden copy is for screen readers; keep it out of copy-paste */
@@ -226,38 +263,96 @@ type Props = Parameters<typeof Meta>[0];
 		user-select: none;
 	}
 
-	@media (prefers-reduced-motion: no-preference) {
+	/* Mouse screens get the real heatmap: CSS blurs, the SVG filter colours by
+	   how far each pixel is from the edge. color is only a signal the filter reads;
+	   the ink itself comes from .ink-flood. */
+	@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+		.ink-letter,
+		.ink-letter::selection {
+			color: rgb(calc(var(--ink-heat) * 255) calc(var(--ink-hue) * 255) 0);
+		}
+
 		.ink-letter {
-			animation: ink-focus calc(var(--ink-swing) * var(--t, 1)) ease-in-out
-				calc(var(--ink-swing) * var(--o, 0) * -1) infinite alternate;
+			--ink-blur: var(--ink-rest);
+			filter: blur(var(--ink-blur)) url(#ink);
 		}
 	}
 
+	@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+		.ink-letter {
+			animation:
+				ink-focus calc(var(--ink-swing) * var(--t, 1)) ease-in-out
+					calc(var(--ink-swing) * var(--o, 0) * -1) infinite alternate,
+				ink-drift var(--ink-drift) linear calc(var(--ink-drift) * (var(--at, 0) * 0.5 - 1 - var(--from, 0))) infinite;
+		}
+	}
+
+	/* heat only shows near the peak, so a few letters glow at a time and the
+	   resting blur never leaves a coloured fringe */
 	@keyframes ink-focus {
 		from {
 			--ink-blur: var(--ink-rest);
 		}
+		50% {
+			--ink-heat: 0;
+		}
+		80% {
+			--ink-heat: var(--h, 1);
+		}
 		to {
 			--ink-blur: calc(var(--ink-peak) * var(--p, 1));
+			--ink-heat: var(--h, 1);
 		}
 	}
 
-	/* Touch screens (phones, tablets): no endless loop, for battery. Each
-	   letter blurs and comes back once, after its own random delay (0-1.8s),
-	   so the title is still within ~8s and stays that way. */
-	@media (prefers-reduced-motion: no-preference) and (hover: none) and (pointer: coarse) {
+	/* Counting down moves the colours left to right. The title holds half the
+	   loop at once, so one run from cool to hot (the 0.5 in the delay). */
+	@keyframes ink-drift {
+		from {
+			--ink-hue: 1;
+		}
+		to {
+			--ink-hue: 0;
+		}
+	}
+
+	/* Touch screens: no SVG filter (phones don't render it reliably) and no
+	   endless loop, for battery. The ink turns transparent over the same
+	   drifting spectrum, clipped to the foot of the letter, once each, after its
+	   own random delay (0-1.8s); plain ink again within ~12s. */
+	@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (hover: none) {
 		.ink-letter {
-			animation: ink-pulse calc(var(--ink-swing) * var(--t, 1)) ease-in-out calc(var(--o, 0) * 0.6s) 1 both;
+			/* room for descenders: the gradient is clipped to this box */
+			padding-block: 0.15em;
+			margin-block: -0.15em;
+			/* ink on top, over the loop at 2.2em; its hue sits mid-letter */
+			background:
+				linear-gradient(var(--ink) 48%, transparent 62%) no-repeat 0 0 / 0 0,
+				linear-gradient(var(--spectrum)) repeat-y 0 calc(0.66em - var(--ink-hue) * 2.2em) / 0 0;
+			-webkit-background-clip: text;
+			background-clip: text;
+			animation:
+				ink-pulse calc(var(--ink-swing) * var(--t, 1)) ease-in-out calc(var(--o, 0) * 0.6s) 1 both,
+				ink-drift var(--ink-drift) linear calc(var(--ink-drift) * (var(--at, 0) * 0.5 - 1 - var(--from, 0))) 3;
 		}
 	}
 
+	/* the gradient has no size at either end, so it can't tint resting edges */
 	@keyframes ink-pulse {
 		0%,
 		100% {
-			--ink-blur: var(--ink-rest);
+			color: var(--ink);
+			filter: blur(0);
+			background-size: 0 0, 0 0;
 		}
-		50% {
-			--ink-blur: calc(var(--ink-peak) * var(--p, 1));
+		1%,
+		99% {
+			background-size: 100% 100%, 100% 2.2em;
+		}
+		40%,
+		60% {
+			color: color-mix(in srgb, var(--ink) calc(100% - var(--h, 1) * 100%), transparent);
+			filter: blur(0.025em);
 		}
 	}
 

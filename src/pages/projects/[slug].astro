@@ -162,10 +162,10 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 		gap: 12px 16px;
 	}
 	h1 {
-		font-size: clamp(30px, 5vw, 44px);
+		font-size: var(--title-size);
 		font-weight: 500;
-		line-height: 1.08;
-		letter-spacing: -0.02em;
+		line-height: 1.02;
+		letter-spacing: -0.035em;
 	}
 	.dek { margin-top: 12px; color: var(--muted); font-size: 19px; line-height: 1.4; }
 	.links, .release-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
