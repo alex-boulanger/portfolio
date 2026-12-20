@@ -1,0 +1,518 @@
+---
+interface Props {
+	popup?: boolean;
+}
+
+const { popup = false } = Astro.props;
+---
+
+<button
+	class="demo tether"
+	data-popup={popup || undefined}
+	type="button"
+	aria-keyshortcuts="Space"
+	aria-label={popup ? 'Open another window' : 'Send the blob to a new window'}
+>
+	<canvas aria-label="A liquid shape flowing between windows"></canvas>
+	<span role="status"></span>
+</button>
+
+{popup && (
+	<div class="shortcuts">
+		<span aria-hidden="true">space open</span>
+		<button type="button" aria-keyshortcuts="Escape" aria-label="Close this window">esc close</button>
+	</div>
+)}
+
+<style>
+	.tether {
+		position: relative;
+		display: block;
+		overflow: hidden;
+		width: 100%;
+		height: 100svh;
+		padding: 0;
+		border: 0;
+		background: var(--paper, #dddddd);
+		cursor: pointer;
+	}
+
+	:global(.prose) button.tether {
+		height: min(96vw, clamp(320px, 100svh - 350px, 620px));
+		margin-top: 0;
+		/* A transformed parent would keep the travelling canvas inside the button. */
+		margin-inline: calc(50% - var(--wide) / 2);
+		transform: none;
+	}
+
+	canvas {
+		font-family: var(--sans, sans-serif);
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	canvas.crossing {
+		position: fixed;
+		inset: 0;
+		z-index: 10;
+		pointer-events: none;
+	}
+
+	[role="status"] {
+		position: absolute;
+		inset: auto 0 4px;
+		font: 12px var(--mono, monospace);
+		color: var(--ink, #050505);
+	}
+
+	.shortcuts {
+		position: fixed;
+		right: 8px;
+		bottom: clamp(6px, 4vh, 20px);
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		column-gap: 16px;
+		padding-left: 4px;
+		font: 11px/1.3 var(--mono, monospace);
+		color: var(--ink);
+		background: var(--paper);
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 400ms;
+	}
+
+	.shortcuts.visible, .shortcuts:focus-within {
+		opacity: 1;
+		transition-duration: 120ms;
+	}
+
+	.shortcuts button {
+		padding: 4px;
+		border: 0;
+		font: inherit;
+		color: inherit;
+		background: none;
+		cursor: pointer;
+	}
+
+	.shortcuts.visible button {
+		pointer-events: auto;
+	}
+
+	.shortcuts button:hover {
+		text-decoration: underline;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.shortcuts { transition: none; }
+	}
+</style>
+
+<script>
+	import { createTether, type Point } from '../lib/tether';
+
+	const button = document.querySelector<HTMLButtonElement>('.tether')!;
+	const status = button.querySelector<HTMLElement>('[role="status"]')!;
+	const canvas = button.querySelector('canvas')!;
+	const popup = button.hasAttribute('data-popup');
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+	const channel = new BroadcastChannel('tether');
+	// Chrome dropped the oldest WebGL context at 16 posters plus the article.
+	const maxPosters = 15;
+	// Share handles so loading and minimised posters still count.
+	const launcher = popup && document.referrer.startsWith(location.origin + '/') ? window.opener : null;
+	const popups: Set<Window> = launcher?.tetherPopups ?? new Set();
+	const unit: number = launcher?.tetherUnit ?? Math.sqrt(screen.availWidth * screen.availHeight) * .085;
+	// Hothouse alternates dark and light. Adjacent pairs share a colour, so skip
+	// both neighbours on refresh to give the article a fresh colour in either theme.
+	const hothouse = ['#301324', '#FF8942', '#31168D', '#DCFF44', '#003F31', '#FF94D1'];
+	const previous = history.state?.tetherStart;
+	const starts = hothouse.map((_, i) => i).filter(i => {
+		if (previous == null) return true;
+		const distance = Math.abs(i - previous);
+		return distance > 1 && distance < hothouse.length - 1;
+	});
+	const start: number = launcher?.tetherStart ?? starts[Math.floor(Math.random() * starts.length)];
+	if (!popup) history.replaceState({ ...history.state, tetherStart: start }, '');
+	Object.assign(window, { tetherPopups: popups, tetherUnit: unit, tetherStart: start });
+
+	const number = popup ? Math.max(1, parseInt(location.hash.slice(1), 10) || 1) : 0;
+	const index = start + Math.max(0, number - 1);
+	const paper = hothouse[index % hothouse.length];
+	const ink = hothouse[(index + 1) % hothouse.length];
+	const blob = createTether(canvas, unit);
+	if (!blob) {
+		status.textContent = 'this artwork needs WebGL 2';
+		button.disabled = true;
+	}
+	const id = Math.random();
+	const opened = Date.now();
+	const duration = 550;
+	let layout: string | undefined;
+
+	// Each poster keeps its original number, even when a neighbour closes.
+	let lastNumber = number;
+	if (popup) {
+		const label = String(number).padStart(2, '0');
+		blob?.setInk(ink);
+		document.body.style.setProperty('--paper', paper);
+		document.body.style.setProperty('--ink', ink);
+		button.setAttribute('aria-label', `Poster ${label}. Open another window`);
+		document.title = `tether ${label}`;
+		document.fonts.load(`500 64px ${getComputedStyle(canvas).fontFamily}`).then(() => {
+			blob?.setNumber(label);
+			layout = undefined;
+		});
+
+		const shortcuts = document.querySelector<HTMLElement>('.shortcuts')!;
+		let hide: number;
+		function showShortcuts() {
+			shortcuts.classList.add('visible');
+			clearTimeout(hide);
+			hide = window.setTimeout(() => shortcuts.classList.remove('visible'), 2500);
+		}
+		shortcuts.querySelector('button')!.addEventListener('click', () => window.close());
+		window.addEventListener('pointermove', showShortcuts);
+		showShortcuts();
+	} else {
+		// The article borrows whichever colour of 01 contrasts with the page.
+		const root = document.documentElement;
+		const darkPaper = start % 2 === 0;
+		function syncInk() {
+			const darkPage = root.dataset.theme === 'dark';
+			blob?.setInk(darkPaper === darkPage ? ink : paper);
+			layout = undefined;
+		}
+		syncInk();
+		new MutationObserver(syncInk).observe(root, { attributeFilter: ['data-theme'] });
+	}
+
+	type Box = Point & { width: number; height: number };
+	type View = Box & { id: number; innerWidth: number; innerHeight: number; seen: number; opened: number; closed?: number };
+	const axes = ['x', 'y', 'innerWidth', 'innerHeight'] as const;
+	type Geometry = Pick<View, typeof axes[number]>;
+	type Poster = View & { current: Geometry; velocity: Geometry };
+	const views = new Map<number, Poster>();
+	type Source = Point & { scale: number; progress: number };
+	let pending: Source | undefined;
+	let transfer: { from: Source; to: Source; start: number; poster?: number } | undefined;
+
+	function record(view: View) {
+		const prev = views.get(view.id);
+		const { x, y, innerWidth, innerHeight } = view;
+		views.set(view.id, {
+			...view,
+			current: prev?.current ?? { x, y, innerWidth, innerHeight },
+			velocity: prev?.velocity ?? { x: 0, y: 0, innerWidth: 0, innerHeight: 0 },
+		});
+	}
+
+	function gap(a: Box, b: Box) {
+		return Math.max(
+			Math.abs(a.x - b.x) - (a.width + b.width) / 2,
+			Math.abs(a.y - b.y) - (a.height + b.height) / 2,
+		);
+	}
+
+	function sampleWindow(area: number, wide = Math.random() < .5): Box {
+		const { availWidth, availHeight, availLeft = 0, availTop = 0 } =
+			screen as Screen & { availLeft?: number; availTop?: number };
+		const ratio = 1.8 + Math.random() * 1.1;
+		// Keep the shortcuts legible and leave room for the browser bar.
+		const minShort = wide ? 205 : 175;
+		const maxLong = (wide ? availWidth : availHeight) * .85;
+		const long = Math.round(Math.min(maxLong, Math.max(minShort * 1.8, Math.sqrt(area * ratio))));
+		const short = Math.round(Math.min(long / 1.8, (wide ? availHeight : availWidth) * .6,
+			Math.max(minShort, area / long)));
+		const [width, height] = wide ? [long, short] : [short, long];
+		return {
+			width, height,
+			x: availLeft + width / 2 + 12 + Math.random() * (availWidth - width - 24),
+			y: availTop + height / 2 + 12 + Math.random() * (availHeight - height - 24),
+		};
+	}
+
+	function place(others: Box[], previous?: Box) {
+		// Vary the share of the usable desktop, skipping the previous size band.
+		const desktop = screen.availWidth * screen.availHeight;
+		const last = previous ? previous.width * previous.height / desktop : 0;
+		const sizes = [.04, .10, .22].filter(size => size > last * 1.5 || size < last / 1.5);
+		const share = sizes[Math.floor(Math.random() * sizes.length)];
+		const area = desktop * share * (.85 + Math.random() * .30);
+
+		// Only the first window can change orientation to clear the departing blob.
+		const wide = previous ? Math.random() < .5 : undefined;
+		const nearest = (box: Box) => Math.min(...others.map(other => gap(other, box)));
+		let best = sampleWindow(area, wide);
+		let clearance = nearest(best);
+		for (let i = 1; i < 32 && clearance < 12; i++) {
+			const box = sampleWindow(area, wide);
+			const distance = nearest(box);
+			if (distance > clearance) {
+				clearance = distance;
+				best = box;
+			}
+		}
+		return best;
+	}
+
+	function openAt({ x, y, width, height }: Box) {
+		const left = Math.round(x - width / 2);
+		const top = Math.round(y - height / 2);
+		// window.open takes the inner height. Leave room for the browser bar.
+		const inner = Math.max(100, height - 60);
+		const child = window.open(
+			`/writing/tether/window/#${lastNumber + 1}`,
+			'_blank',
+			`popup,width=${width},height=${inner},left=${left},top=${top}`,
+		);
+		if (child) {
+			popups.add(child);
+			lastNumber++;
+			channel.postMessage({ lastNumber });
+		}
+		status.textContent = child ? '' : 'allow pop-ups, then click again';
+		return child;
+	}
+
+	function articleBlob() {
+		const rect = button.getBoundingClientRect();
+		return {
+			x: screenX + (outerWidth - innerWidth) / 2 + rect.left + rect.width / 2,
+			y: screenY + outerHeight - innerHeight + rect.top + rect.height / 2,
+			scale: Math.min(rect.width, rect.height) * .31,
+			progress: 0,
+		};
+	}
+
+	function posterBlob({ x, y, innerWidth, innerHeight }: Geometry) {
+		const offset = (innerWidth - innerHeight) * .11;
+		return {
+			x: x - Math.max(0, offset),
+			y: y + Math.min(0, offset),
+			scale: Math.min(innerWidth, innerHeight) * .34 / .86,
+			progress: 1,
+		};
+	}
+
+	button.addEventListener('click', () => {
+		for (const child of popups) if (child.closed) popups.delete(child);
+		const windows = [...views.values()].filter(view => !view.closed);
+		if (Math.max(popups.size, windows.length) >= maxPosters) return;
+		if (windows.length) {
+			const latest = windows.reduce((a, b) => a.opened > b.opened ? a : b);
+			const frames = windows.map(view => ({ ...view, y: view.y - (view.height - view.innerHeight) / 2 }));
+			return openAt(place(frames, latest));
+		}
+
+		// Keep the departing blob visible on the first click.
+		const source = articleBlob();
+		const size = source.scale * 2.5;
+		lastNumber = 0;
+		if (openAt(place([{ ...source, width: size, height: size }]))) pending = source;
+	});
+
+	window.addEventListener('keydown', event => {
+		if (!visible || event.defaultPrevented || event.isComposing ||
+			event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (popup && event.key === 'Escape' && !event.repeat) {
+			window.close();
+			return;
+		}
+		if (event.code !== 'Space') return;
+		if (event.target !== document.body && event.target !== button) return;
+		event.preventDefault();
+		if (!event.repeat) button.click();
+	});
+
+	channel.onmessage = ({ data }) => {
+		if (data.lastNumber) lastNumber = Math.max(lastNumber, data.lastNumber);
+		if (data.transfer?.poster === id) transfer = data.transfer;
+		if (data.closed) {
+			const view = views.get(data.closed);
+			if (view) view.closed = data.at;
+		} else if (data.id) {
+			const isNew = !views.has(data.id);
+			record(data);
+			// Start both halves only once the destination has reported its actual position.
+			if (pending && isNew) {
+				transfer = { from: pending, to: posterBlob(data), poster: data.id, start: Date.now() };
+				pending = undefined;
+				channel.postMessage({ transfer });
+			}
+			// Give a newcomer the whole layout before the next heartbeat.
+			const here = views.get(id);
+			if (isNew && visible && !document.hidden && here) channel.postMessage({ ...here, lastNumber });
+		}
+	};
+
+	// Window coordinates arrive in steps. Smooth both ends on this display's frame clock.
+	function follow(view: Poster, dt: number) {
+		const { current, velocity } = view;
+		const step = Math.min(.032, dt);
+		for (const axis of axes) {
+			if (reduced.matches || dt > .1) {
+				current[axis] = view[axis];
+				velocity[axis] = 0;
+			} else {
+				velocity[axis] += (460 * (view[axis] - current[axis]) - 28 * velocity[axis]) * step;
+				current[axis] += velocity[axis] * step;
+			}
+		}
+	}
+
+	// There's no window-moved event. A heartbeat also lets us drop crashed peers.
+	function measure() {
+		const now = Date.now();
+		for (const view of views.values()) {
+			if (now - view.seen > 1500) view.closed ??= now;
+			if (!view.closed) continue;
+			if (popup && !reduced.matches && now - view.closed < duration) continue;
+			if (!popup && views.size === 1 && !reduced.matches) {
+				const inFlight = transfer?.poster === view.id && crossing(now);
+				const from = inFlight || posterBlob(view);
+				transfer = { from, to: articleBlob(), start: now };
+			}
+			views.delete(view.id);
+		}
+		if (!popup) return;
+		const width = outerWidth, height = outerHeight;
+		const x = screenX + width / 2;
+		// Track the centre of the artwork below the browser bar.
+		const y = screenY + height - innerHeight / 2;
+		const prev = views.get(id);
+		if (prev && prev.x === x && prev.y === y &&
+			prev.width === width && prev.height === height &&
+			prev.innerWidth === innerWidth && prev.innerHeight === innerHeight && now - prev.seen < 250) return;
+		const here = {
+			id,
+			opened,
+			seen: now,
+			x, y, width, height, innerWidth, innerHeight,
+		};
+		record(here);
+		channel.postMessage({ ...here, lastNumber });
+	}
+
+	// Stretch a little past the new window, then settle back.
+	function pull(view: View, now: number) {
+		if (reduced.matches) return 1;
+		const t = Math.min(1, ((view.closed ?? now) - view.opened) / duration);
+		const release = view.closed ? Math.min(1, (now - view.closed) / duration) : 0;
+		return t * t * (4 - 3 * t) * (1 - release * release * (3 - 2 * release));
+	}
+
+	function lobes(here: Poster, clock: number, dt: number) {
+		const posters = [...views.values()].sort((a, b) => a.id - b.id).slice(0, 64);
+		for (const poster of posters) follow(poster, dt);
+		return posters.map(view => {
+			const tip = posterBlob(view.current);
+			return {
+				x: tip.x - here.current.x,
+				y: tip.y - here.current.y,
+				radius: tip.scale * .86,
+				pull: pull(view, clock),
+			};
+		});
+	}
+
+	// Both canvases sample the same damped spring in screen coordinates.
+	function crossing(clock: number) {
+		if (!transfer) return;
+		const { from, start, poster, to: destination } = transfer;
+		const target = poster && views.get(poster);
+		const to = target ? posterBlob(target) : destination;
+		const dx = to.x - from.x, dy = to.y - from.y;
+		// Moving the destination mid-flight must not rewind the spring.
+		const ms = 750 + Math.min(1100, Math.hypot(destination.x - from.x, destination.y - from.y) * .75);
+		const t = Math.max(0, (clock - start) / ms);
+		if (reduced.matches || t >= 1) {
+			transfer = undefined;
+			return;
+		}
+		const angle = Math.PI * t * (1 + t);
+		const decay = Math.exp(-angle);
+		const spring = (1 - decay * (Math.cos(angle) + Math.sin(angle))) / (1 - Math.exp(-2 * Math.PI));
+		const speed = decay * Math.sin(angle) * (1 + 2 * t) * Math.min(5 / ms, 1.6 / Math.max(1, Math.hypot(dx, dy)));
+		return {
+			x: from.x + dx * spring,
+			y: from.y + dy * spring,
+			scale: from.scale + (to.scale - from.scale) * spring,
+			progress: from.progress + (to.progress - from.progress) * Math.min(1, spring),
+			vx: dx * speed,
+			vy: dy * speed,
+		};
+	}
+
+	let visible = false;
+	let frame = 0;
+	let last = 0;
+	let timer = 0;
+	let width = 0, height = 0;
+	let resizeAt = 0;
+
+	// Keep drawing into the same buffer until the window settles.
+	function resize() {
+		width = button.clientWidth;
+		height = button.clientHeight;
+		resizeAt = performance.now() + 120;
+		layout = undefined;
+	}
+
+	function paint(frameTime?: number) {
+		measure();
+		if (!reduced.matches) frame = requestAnimationFrame(paint);
+		const here = views.get(id);
+		const clock = Date.now();
+		const flight = crossing(clock);
+		if (!popup) {
+			canvas.classList.toggle('crossing', !!flight);
+			canvas.style.visibility = views.size && !flight ? 'hidden' : '';
+			if (views.size && !flight) return;
+		}
+		if (flight) {
+			flight.x -= screenX + outerWidth / 2;
+			flight.y -= screenY + outerHeight - innerHeight / 2;
+		}
+		const now = frameTime ?? performance.now();
+		if (now >= resizeAt) {
+			blob?.resize(width, height);
+			resizeAt = Infinity;
+			layout = undefined;
+		}
+		const points = here ? lobes(here, clock, Math.max(0, now - last) / 1000) : [];
+		last = now;
+		if (reduced.matches) {
+			const key = points.map(p => [p.x, p.y, p.radius]).join();
+			if (key === layout) return;
+			layout = key;
+		}
+		const time = reduced.matches ? 0 : (clock / 2200) % (20 * Math.PI);
+		const overlay = !popup && flight;
+		blob?.draw(time, overlay ? innerWidth : width, overlay ? innerHeight : height, points, here?.current, flight);
+	}
+
+	function sync() {
+		clearInterval(timer);
+		cancelAnimationFrame(frame);
+		if (!blob || !visible || document.hidden) {
+			if (popup) channel.postMessage({ closed: id, at: Date.now() });
+			return;
+		}
+		resize();
+		resizeAt = 0;
+		paint();
+		if (reduced.matches) timer = window.setInterval(paint, 40);
+	}
+
+	new IntersectionObserver(([entry]) => {
+		visible = entry.isIntersecting;
+		sync();
+	}).observe(button);
+	window.addEventListener('resize', resize);
+	document.addEventListener('visibilitychange', sync);
+	reduced.addEventListener('change', sync);
+</script>

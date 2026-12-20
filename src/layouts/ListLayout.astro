@@ -1,0 +1,59 @@
+---
+/* Every entry of one kind: /projects/ and /writing/. */
+import Base from './Base.astro';
+import EntryRow from '../components/EntryRow.astro';
+import Icon from '../components/Icon.astro';
+import InkText from '../components/InkText.astro';
+import type { Entry } from '../lib/entries';
+import { KIND_ICONS } from '../lib/icons';
+
+interface Props {
+	title: string;
+	description: string;
+	kind: Entry['kind'];
+	entries: Entry[];
+}
+const { title, description, kind, entries } = Astro.props;
+---
+
+<Base title={`${title} | alex boulanger`} description={description}>
+	<nav class="crumbs" aria-label="breadcrumb">
+		<a href="/">alex boulanger</a>
+		<span aria-hidden="true">/</span>
+		<Icon name={KIND_ICONS[kind]} />
+		<span aria-current="page">{title}</span>
+	</nav>
+
+	<h1><InkText text={title} /></h1>
+
+	<ul class="list">
+		{entries.map((entry) => <li><EntryRow entry={entry} /></li>)}
+	</ul>
+</Base>
+
+<style>
+	.crumbs {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: clamp(40px, 8vw, 72px);
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 13px;
+	}
+	.crumbs a { color: var(--ink); text-decoration: none; }
+	.crumbs a:is(:hover, :focus-visible) { color: var(--on-accent); }
+	h1 {
+		font-size: var(--title-size);
+		font-weight: 500;
+		line-height: 1.02;
+		letter-spacing: -0.035em;
+	}
+	.list {
+		margin-top: 32px;
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
+	}
+	.list li + li { border-top: 1px solid var(--rule); }
+</style>

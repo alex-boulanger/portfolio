@@ -1,0 +1,19 @@
+---
+import { Font } from 'astro:assets';
+import TetherDemo from '../../../components/TetherDemo.astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>tether</title>
+		<Font cssVariable="--sans" preload={[{ style: 'normal', weight: 500 }]} />
+		<Font cssVariable="--mono" preload />
+	</head>
+	<body style="margin: 0">
+		<TetherDemo popup />
+	</body>
+</html>

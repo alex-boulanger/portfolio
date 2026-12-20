@@ -14,24 +14,25 @@ want to see what else exists and open it. Often on a phone.
 
 ## Shape
 
-- `/`: one-line intro, outbound links, then projects in editorial order and
-  writing newest first. Rows show an icon, title and short
-  description. Versioned projects show their current release; external projects
-  show an outbound arrow.
+- `/`: one-line intro, outbound links, then up to five projects in editorial
+  order and the ten latest articles. Rows show an icon and title; projects add
+  a short description. Versioned projects show their current release; external
+  projects show an outbound arrow.
 - On wide screens with a mouse, shuffled notes sit in the right margin:
   technologies for projects, publication dates and reading times for articles.
   Hovering or focusing an entry connects it to its notes; doing the same on a
   note highlights all matching entries, with a help cursor. Touch screens, narrow
   layouts and pages without JavaScript show the notes under each entry instead.
-- `/writing/<slug>`: an article. Interactive demos are allowed here, and only
-  here.
-- `/projects/<slug>`: a short presentation, screenshots, downloads, installation
-  and changelog for projects that need a home. Small web projects can still link
+- `/projects/` and `/writing/`: the complete lists.
+- `/writing/<slug>`: an article, optionally part of a project's log.
+  Interactive demos are allowed here, and only here.
+- `/projects/<slug>`: a short presentation, screenshots, downloads, installation,
+  article log and changelog for projects that need a home. Small web projects can still link
   directly to their own subdomains.
 - Release files and notes live on GitHub. The site imports them at build time,
-  including prereleases, and rebuilds hourly to pick up changes. No release notes
-  are stored in the repository.
-- Old routes (`/personal-projects`, `/writing`, `/works`) redirect to `/`.
+  including prereleases, and rebuilds on Mondays, Wednesdays and Fridays to
+  pick up changes. No release notes are stored in the repository.
+- Old routes (`/personal-projects`, `/works`) redirect to `/`.
 
 ## Facts
 

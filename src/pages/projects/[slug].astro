@@ -2,9 +2,12 @@
 import { getCollection, render } from 'astro:content';
 import { getImage, Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
+import EntryRow from '../../components/EntryRow.astro';
 import Icon from '../../components/Icon.astro';
 import InkText from '../../components/InkText.astro';
 import ReleaseTag from '../../components/ReleaseTag.astro';
+import { projectLog } from '../../lib/articles';
+import { articleEntry } from '../../lib/entries';
 
 export async function getStaticPaths() {
 	const projects = await getCollection('projects', ({ data }) => !data.href);
@@ -21,6 +24,9 @@ const changelog = await Promise.all(releases.map(async (release) => ({
 	...release,
 	Content: (await render(release)).Content,
 })));
+// every row here is this project's, so no need to name it
+const log = (await Promise.all((await projectLog(entry.id)).map(articleEntry)))
+	.map((article) => ({ ...article, project: undefined }));
 const dateLabel = (date: Date) => date.toISOString().slice(0, 10);
 const sizeLabel = (size: number) => size < 1e6 ? `${Math.ceil(size / 1e3)} kB` : `${(size / 1e6).toFixed(1)} MB`;
 const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'png' });
@@ -51,6 +57,7 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 			<nav class="links" aria-label="project">
 				{guide && <a href={guide}>guide ↗</a>}
 				{source && <a href={source}>source ↗</a>}
+				{log.length > 0 && <a href="#log">log ↓</a>}
 				{latest && <a href="#changelog">changelog ↓</a>}
 			</nav>
 		</header>
@@ -118,6 +125,15 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 
 		<div class="prose"><Content /></div>
 
+		{log.length > 0 && (
+			<section aria-labelledby="log">
+				<h2 id="log">writing about it</h2>
+				<ol class="log">
+					{log.map((article) => <li><EntryRow entry={article} /></li>)}
+				</ol>
+			</section>
+		)}
+
 		{changelog.length > 0 && (
 			<section class="changelog" aria-labelledby="changelog">
 				<h2 id="changelog">changelog</h2>
@@ -137,7 +153,7 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 			</section>
 		)}
 
-		<footer class="end"><a href="/#projects">← all projects</a></footer>
+		<footer class="end"><a href="/projects/">← all projects</a></footer>
 	</article>
 </Base>
 
@@ -229,6 +245,8 @@ const preview = hero && await getImage({ src: hero.src, width: 1200, format: 'pn
 	.prose :global(code) { font-size: 0.85em; }
 	.prose :global(pre) { overflow-x: auto; padding: 16px; border: 1px solid var(--rule); }
 	.prose :global(a) { text-decoration-color: var(--accent); text-underline-offset: 3px; }
+	.log { padding: 0; border-block: 1px solid var(--rule); list-style: none; }
+	.log li + li { border-top: 1px solid var(--rule); }
 	details { border-top: 1px solid var(--rule); }
 	details:last-child { border-bottom: 1px solid var(--rule); }
 	summary { padding-block: 16px; cursor: pointer; font-weight: 500; }

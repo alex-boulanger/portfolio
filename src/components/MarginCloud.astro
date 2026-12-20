@@ -86,12 +86,14 @@ const items = [...new Set(Astro.props.items)];
 	@media (min-width: 1120px) and (hover: hover) and (pointer: fine) {
 		:global([data-cloud-ready]) .margin-cloud {
 			position: absolute;
-			top: 44px;
+			/* as tall as the list, whatever the number of notes */
+			inset-block: 0;
 			left: calc(100% + 28px);
 			display: flex;
 			flex-direction: column;
 			align-items: flex-start;
-			gap: 6px;
+			justify-content: space-between;
+			gap: 2px;
 			width: 152px;
 			padding: 0;
 			list-style: none;

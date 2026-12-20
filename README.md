@@ -1,7 +1,7 @@
 # alex-boulanger.dev
 
-Personal site for Alex Boulanger. A short intro, outbound links, projects in
-editorial order and writing newest first. Articles live at `/writing/<slug>`;
+Personal site for Alex Boulanger. A short intro, outbound links, up to five
+projects in editorial order, then the latest writing. Articles live at `/writing/<slug>`;
 project pages with downloads and changelogs live at `/projects/<slug>`.
 
 ## Stack
@@ -23,6 +23,15 @@ project pages with downloads and changelogs live at `/projects/<slug>`.
   Project pages can show `renders`: short muted MP4 loops from `public/<project>/`
   (optional `poster`), in a grid under the hero.
 - Articles (MDX, demos in `src/components/*Demo.astro`): `src/content/articles`.
+  `astro dev` shows every article, marked `draft` or `scheduled` when it isn't
+  out. Builds skip `draft: true` and future `publishedAt` dates; the Mon/Wed/Fri deploy
+  publishes scheduled ones. `src/lib/articles.ts` has these rules and the
+  "read next" / "other reads" order.
+  Start from `example-simple.md` or `example-full.mdx`, two drafts that never ship;
+  the other `example-*` drafts only fill the lists in dev.
+- `project: <id>` in an article adds it to that project's log (its page, the
+  article header, "read next"). An unknown id stops the build. Projects with an
+  external `href` have no page, so no log.
 - Home page lists are built in `src/lib/entries.ts`.
   Article dates and reading times use the same margin interaction as project
   technologies; on touch screens and without JS, they appear below each article.
@@ -74,10 +83,10 @@ bunx astro dev stop
 
 ## Deploy
 
-Deploys run from GitHub Actions on pushes to `main`, manual dispatches and an
-daily schedule (00:17 UTC). Each build fetches releases from GitHub, so new
-versions and edited release notes appear on the next successful scheduled deploy,
-within a day.
+Deploys run from GitHub Actions on pushes to `main`, manual dispatches and a
+schedule (Mon, Wed, Fri at 00:17 UTC). Each build fetches releases from GitHub,
+so new versions and edited release notes appear on the next successful scheduled deploy,
+within two or three days.
 Run the Deploy workflow manually for an immediate refresh. Scheduled workflows
 must be on the default branch and GitHub can delay their execution.
 

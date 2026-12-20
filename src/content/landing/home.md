@@ -1,11 +1,9 @@
 ---
 title: alex boulanger
-description: Product and full-stack developer in Brussels. Side projects and notes on things I make.
+description: Developer & Creative technologist in Brussels. Side projects and notes on things I make.
 ---
 
-full-stack developer | product engineer
+developer & creative technologist
 
 <br />
 a sketchbook, mostly with <mark class="code-highlight">code</mark>.
-
-currently in brussels

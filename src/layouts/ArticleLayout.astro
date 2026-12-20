@@ -4,12 +4,13 @@
  * little wider on large screens.
  */
 import type { CollectionEntry } from 'astro:content';
-import { publishedArticles } from '../lib/articles';
+import { readsAfter, unpublishedReason } from '../lib/articles';
 import { getImage, Picture } from 'astro:assets';
 import Base from './Base.astro';
 import Icon from '../components/Icon.astro';
 import InkText from '../components/InkText.astro';
 import { KIND_ICONS } from '../lib/icons';
+import { projectHref, projectOf } from '../lib/projects';
 import { readingMinutes } from '../lib/readingTime';
 
 interface Props {
@@ -21,10 +22,9 @@ const { title, description, publishedAt, updatedAt, hero } = entry.data;
 const date = publishedAt.toISOString().slice(0, 10);
 const minutes = readingMinutes(entry.body);
 const heroSizes = '(max-width: 840px) 100vw, 800px';
-const articles = (await publishedArticles())
-	.sort((a, b) => a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf());
-const index = articles.findIndex((article) => article.id === entry.id);
-const next = articles[index + 1] ?? articles[index - 1];
+const project = await projectOf(entry);
+const unpublished = unpublishedReason(entry);
+const [next, ...others] = await readsAfter(entry);
 
 // Link previews want one plain, widely supported file, not AVIF.
 const preview = !hero
@@ -57,7 +57,13 @@ const preview = !hero
 		<header class="head">
 			<h1><InkText text={title} /></h1>
 			<p class="dek">{description}</p>
-			<p class="meta"><time datetime={publishedAt.toISOString()}>{date}</time> · {minutes} min read</p>
+			<p class="meta">
+				<time datetime={publishedAt.toISOString()}>{date}</time>
+				{updatedAt && <> · updated <time datetime={updatedAt.toISOString()}>{updatedAt.toISOString().slice(0, 10)}</time></>}
+				· {minutes} min read
+				{project && <> · part of <a href={projectHref(project)}>{project.data.title}</a></>}
+				{unpublished && <> · {unpublished}</>}
+			</p>
 		</header>
 
 		{hero && preview && <figure class:list={['hero', { 'hero-video': hero.video }]}>
@@ -106,8 +112,18 @@ const preview = !hero
 		</div>
 
 		<footer class="end">
-			{next && <a href={`/writing/${next.id}/`}>read next: {next.data.title} →</a>}
-			<a href="/">← alex boulanger</a>
+			{next && <p><a href={`/writing/${next.id}/`}>read next: {next.data.title} →</a> <span class="time">{readingMinutes(next.body)} min</span></p>}
+			{others.length > 0 && (
+				<nav class="others" aria-labelledby="other-reads">
+					<p id="other-reads">other reads</p>
+					<ul>
+						{others.map(({ id, data, body }) => (
+							<li><a href={`/writing/${id}/`}>{data.title}</a> <span class="time">{readingMinutes(body)} min</span></li>
+						))}
+					</ul>
+				</nav>
+			)}
+			<a href="/writing/">← all writing</a>
 		</footer>
 	</article>
 </Base>
@@ -370,6 +386,21 @@ const preview = !hero
 		text-decoration: none;
 	}
 
+	.others p,
+	.end .time {
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	.others ul {
+		padding: 0;
+		list-style: none;
+	}
+
+	.others li {
+		margin-top: 4px;
+	}
 
 	@media (max-width: 620px) {
 		.prose :global(:is(.figure-pair, .circle-results)) {

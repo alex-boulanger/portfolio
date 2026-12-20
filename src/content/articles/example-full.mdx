@@ -1,0 +1,129 @@
+---
+title: example, with everything
+description: "images, videos and interactive demos. needs .mdx instead of .md"
+publishedAt: 2032-01-01
+updatedAt: 2026-01-02 # optional, shown next to the date
+# project: overexposed # optional, adds this article to the project's log
+draft: true
+# The hero is optional: skip the whole block if a demo opens the article.
+hero:
+  # A photo goes in src/assets/<article>/ and gets resized and compressed.
+  # Pixel art goes in public/ instead, as a /path with width and height.
+  src: ../../assets/the-joy-of-plotting/the_joy_of_plotting.webp
+  # video: /making-videos-worse/autophagia.mp4 # optional, src becomes its poster
+  alt: Describe the picture for someone who can't see it
+  caption: The hero caption
+---
+
+import { Picture } from "astro:assets";
+import CircleDemo from "../../components/CircleDemo.astro";
+import circles01 from "../../assets/the-joy-of-plotting/circles_01.webp";
+import circles02 from "../../assets/the-joy-of-plotting/circles_02.webp";
+
+Imports go right after the frontmatter, with a blank line on each side. Everything from `example-simple.md` works here too.
+
+## an image
+
+<figure>
+  <Picture
+    src={circles01}
+    formats={["avif"]}
+    fallbackFormat="webp"
+    widths={[640, 960, 1600]}
+    sizes="(max-width: 840px) 100vw, 800px"
+    alt="Circles drawn by a pen plotter"
+  />
+  <figcaption>One image, wider than the text</figcaption>
+</figure>
+
+## two images side by side
+
+<figure class="figure-pair">
+  <Picture
+    src={circles01}
+    formats={["avif"]}
+    fallbackFormat="webp"
+    widths={[400, 800]}
+    sizes="(max-width: 620px) 100vw, 400px"
+    alt="Plotted circles"
+  />
+  <Picture
+    src={circles02}
+    formats={["avif"]}
+    fallbackFormat="webp"
+    widths={[400, 800]}
+    sizes="(max-width: 620px) 100vw, 400px"
+    alt="More plotted circles"
+  />
+  <figcaption>
+    They stack on phones. For three images, use `circle-results`
+  </figcaption>
+</figure>
+
+## two videos to compare
+
+Videos live in `public/`, so their path starts with `/`.
+
+<figure class="compare">
+  <div>
+    <video
+      src="/making-videos-worse/autophagia.mp4"
+      aria-label="The clip, before"
+      muted
+      loop
+      playsinline
+      controls
+      preload="metadata"
+    />
+    <span>before</span>
+  </div>
+  <div>
+    <video
+      src="/making-videos-worse/autophagia.mp4"
+      aria-label="The clip, after"
+      muted
+      loop
+      playsinline
+      controls
+      preload="metadata"
+    />
+    <span>after</span>
+  </div>
+  <figcaption>What changed between the two</figcaption>
+</figure>
+
+## a demo
+
+<CircleDemo />
+
+A demo is one file, `src/components/MyDemo.astro`. The `demo` class makes it wide, and `demo.css` styles the labels, sliders and buttons:
+
+```astro
+---
+import '../styles/demo.css';
+---
+
+<section class="demo" data-my-demo aria-label="What the demo shows">
+	<div class="demo-grid">
+		<canvas></canvas>
+		<div class="controls">
+			<label>
+				<span>size <output>5</output></span>
+				<input type="range" min="1" max="10" value="5" />
+			</label>
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-my-demo]').forEach((root) => {
+		const slider = root.querySelector('input')!;
+		const output = root.querySelector('output')!;
+		slider.addEventListener('input', () => {
+			output.textContent = slider.value;
+		});
+	});
+</script>
+```
+
+In MDX text, `{` and `<` are code. Put them in backticks, or write `\{` and `\<`.

@@ -5,8 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # daily, 00:17 UTC: new GitHub releases show up within a day
-    - cron: '17 0 * * *'
+    # Mon, Wed, Fri, 00:17 UTC: picks up new GitHub releases and publishes
+    # articles whose date has come
+    - cron: '17 0 * * 1,3,5'
 
 concurrency:
   group: deploy

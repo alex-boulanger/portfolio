@@ -11,7 +11,7 @@ import { links } from '../lib/links';
 const home = await getEntry('landing', 'home');
 if (!home) throw new Error('Missing landing content');
 const { Content } = await render(home);
-const { projects, writing } = await homepageEntries();
+const { projects, moreProjects, writing, moreWriting } = await homepageEntries();
 const technologies = [...new Set(projects.flatMap((project) => project.technologies ?? []))];
 const writingNotes = writing.flatMap((entry) => [
 	monthNote(entry.date), `${entry.minutes} min`,
@@ -38,20 +38,26 @@ const writingNotes = writing.flatMap((entry) => [
 		</nav>
 	</header>
 
-	<section class="projects" data-margin-cloud aria-labelledby="projects">
+	<section class="projects" aria-labelledby="projects">
 		<h2 id="projects">projects</h2>
-		<ul class="project-list">
-			{projects.map((entry) => <li><EntryRow entry={entry} /></li>)}
-		</ul>
-		<MarginCloud items={technologies} />
+		<div class="cloud-area" data-margin-cloud>
+			<ul class="project-list">
+				{projects.map((entry) => <li><EntryRow entry={entry} /></li>)}
+			</ul>
+			<MarginCloud items={technologies} />
+		</div>
+		{moreProjects && <a class="more" href="/projects/">all projects →</a>}
 	</section>
 
-	<section class="writing" data-margin-cloud aria-labelledby="writing">
+	<section class="writing" aria-labelledby="writing">
 		<h2 id="writing">writing</h2>
-		<ul class="writing-list">
-			{writing.map((entry) => <li><EntryRow entry={entry} /></li>)}
-		</ul>
-		<MarginCloud items={writingNotes} />
+		<div class="cloud-area" data-margin-cloud>
+			<ul class="writing-list">
+				{writing.map((entry) => <li><EntryRow entry={entry} /></li>)}
+			</ul>
+			<MarginCloud items={writingNotes} />
+		</div>
+		{moreWriting && <a class="more" href="/writing/">all writing →</a>}
 	</section>
 </Base>
 
@@ -129,10 +135,12 @@ const writingNotes = writing.flatMap((entry) => [
 	}
 
 	.writing { margin-top: 56px; }
-	.projects, .writing { position: relative; }
+	.more { display: inline-block; margin-top: 12px; text-decoration: none; }
+	/* The notes and their lines are placed against the list alone. */
+	.cloud-area { position: relative; }
 	@media (min-width: 1120px) and (hover: hover) and (pointer: fine) {
 		/* Balance the lists and their right-margin notes around the page centre. */
-		.projects[data-cloud-ready], .writing[data-cloud-ready] {
+		:is(.projects, .writing):has([data-cloud-ready]) {
 			transform: translateX(-80px);
 		}
 	}

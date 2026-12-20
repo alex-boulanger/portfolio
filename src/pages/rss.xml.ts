@@ -1,11 +1,10 @@
 import rss from '@astrojs/rss';
 import type { APIContext } from 'astro';
-import { publishedArticles } from '../lib/articles';
+import { visibleArticles } from '../lib/articles';
 
 /** The articles, newest first. Projects stay on the home page. */
 export async function GET(context: APIContext) {
-	const articles = (await publishedArticles())
-		.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf());
+	const articles = await visibleArticles();
 
 	return rss({
 		title: 'alex boulanger',

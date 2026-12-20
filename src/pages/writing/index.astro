@@ -1,0 +1,11 @@
+---
+import ListLayout from '../../layouts/ListLayout.astro';
+import { articleEntries } from '../../lib/entries';
+---
+
+<ListLayout
+	title="writing"
+	description="Every article, newest first: notes on things I make."
+	kind="article"
+	entries={await articleEntries()}
+/>

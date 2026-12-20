@@ -1,4 +1,4 @@
-import { defineCollection } from "astro:content";
+import { defineCollection, reference } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { githubReleases } from "./lib/githubReleases";
@@ -63,6 +63,8 @@ const articles = defineCollection({
 			publishedAt: z.coerce.date(),
 			updatedAt: z.coerce.date().optional(),
 			draft: z.boolean().default(false),
+			// The project this article logs, by file name (src/content/projects/<id>.md).
+			project: reference('projects').optional(),
 			hero: z.object({
 				// Photos go through astro:assets (AVIF/WebP, resized). Pixel art
 				// that must stay lossless can be a plain /public path instead,

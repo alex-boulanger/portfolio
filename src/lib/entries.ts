@@ -1,8 +1,12 @@
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
 import { readingMinutes } from './readingTime';
-import { publishedArticles } from './articles';
+import { unpublishedReason, visibleArticles } from './articles';
+import { projectHref, projectOf } from './projects';
 
 const NEW_FOR_DAYS = 30;
+/** The home page shows the first ones; /projects/ and /writing/ have them all. */
+const HOME_PROJECTS = 5;
+const HOME_ARTICLES = 10;
 
 export type Entry = {
 	kind: 'article' | 'project';
@@ -13,9 +17,13 @@ export type Entry = {
 	technologies?: string[];
 	date: Date;
 	minutes?: number;
+	/** Title of the project an article logs. */
+	project?: string;
 	version?: string;
 	prerelease?: boolean;
 	isNew: boolean;
+	/** Only ever set in dev: builds leave these articles out. */
+	unpublished?: 'draft' | 'scheduled';
 };
 
 /** "2026-12": articles meet in the margin cloud by month, not by day. */
@@ -26,24 +34,36 @@ const isRecent = (date: Date) => {
 	return age >= 0 && age < NEW_FOR_DAYS * 864e5;
 };
 
-/** Projects in editorial order; writing newest first. */
-export async function homepageEntries() {
-	const [articles, projects, releases] = await Promise.all([
-		publishedArticles(),
-		getCollection('projects'),
-		getCollection('releases'),
-	]);
+export const articleEntry = async (article: CollectionEntry<'articles'>): Promise<Entry> => ({
+	kind: 'article',
+	title: article.data.title,
+	description: article.data.description,
+	href: `/writing/${article.id}/`,
+	date: article.data.publishedAt,
+	minutes: readingMinutes(article.body),
+	project: (await projectOf(article))?.data.title,
+	isNew: isRecent(article.data.publishedAt),
+	unpublished: unpublishedReason(article),
+});
+
+/** Every article, newest first. */
+export const articleEntries = async () => Promise.all((await visibleArticles()).map(articleEntry));
+
+/** Every project, in editorial order. */
+export async function projectEntries(): Promise<Entry[]> {
+	const [projects, releases] = await Promise.all([getCollection('projects'), getCollection('releases')]);
 	releases.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 
-	const projectEntries: Entry[] = projects
+	return projects
 		.sort((a, b) => a.data.order - b.data.order || b.data.date.valueOf() - a.data.date.valueOf())
-		.map(({ id, data }) => {
+		.map((project) => {
+			const { id, data } = project;
 			const latest = releases.find((release) => release.data.project === id)?.data;
 			return {
 				kind: 'project',
 				title: data.title,
 				description: data.description,
-				href: data.href ?? `/projects/${id}/`,
+				href: projectHref(project),
 				icon: data.icon,
 				technologies: data.technologies,
 				date: data.date,
@@ -52,17 +72,14 @@ export async function homepageEntries() {
 				isNew: isRecent(data.date),
 			};
 		});
+}
 
-	const writing: Entry[] = articles
-		.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf())
-		.map(({ id, data, body }) => ({
-			kind: 'article',
-			title: data.title,
-			description: data.description,
-			href: `/writing/${id}/`,
-			date: data.publishedAt,
-			minutes: readingMinutes(body),
-			isNew: isRecent(data.publishedAt),
-		}));
-	return { projects: projectEntries, writing };
+export async function homepageEntries() {
+	const [projects, writing] = await Promise.all([projectEntries(), articleEntries()]);
+	return {
+		projects: projects.slice(0, HOME_PROJECTS),
+		moreProjects: projects.length > HOME_PROJECTS,
+		writing: writing.slice(0, HOME_ARTICLES),
+		moreWriting: writing.length > HOME_ARTICLES,
+	};
 }
