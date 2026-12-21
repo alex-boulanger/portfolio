@@ -7,7 +7,7 @@ const { popup = false } = Astro.props;
 ---
 
 <button
-	class="demo tether"
+	class="demo artwork tether"
 	data-popup={popup || undefined}
 	type="button"
 	aria-keyshortcuts="Space"
@@ -38,11 +38,8 @@ const { popup = false } = Astro.props;
 	}
 
 	:global(.prose) button.tether {
-		height: min(96vw, clamp(320px, 100svh - 350px, 620px));
+		height: min(96vw, clamp(320px, 56vw, 80svh));
 		margin-top: 0;
-		/* A transformed parent would keep the travelling canvas inside the button. */
-		margin-inline: calc(50% - var(--wide) / 2);
-		transform: none;
 	}
 
 	canvas {

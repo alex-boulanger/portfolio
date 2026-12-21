@@ -172,11 +172,17 @@ const preview = !hero
 		font-size: 12px;
 	}
 
+	/* Center with margins so fixed canvases and anchored popovers keep
+	   their viewport coordinates. */
 	.hero,
 	.prose :global(:is(figure, .demo)) {
 		width: var(--wide);
-		margin-inline: 50%;
-		transform: translateX(-50%);
+		margin-inline: calc(50% - var(--wide) / 2);
+	}
+
+	.prose :global(.artwork) {
+		width: calc(100vw - 2 * var(--pad));
+		margin-inline: calc(50% - 50vw + var(--pad));
 	}
 
 	.hero {
@@ -204,7 +210,6 @@ const preview = !hero
 	.prose :global(figure.compare) {
 		width: auto;
 		margin-inline: 0;
-		transform: none;
 	}
 
 	.prose :global(.compare) {

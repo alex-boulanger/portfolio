@@ -1,0 +1,384 @@
+---
+import '../styles/demo.css';
+---
+
+<section class="demo portrait" aria-label="self portrait">
+	<div class="demo-grid">
+		<div class="surface">
+			<canvas aria-hidden="true"></canvas>
+			<div class="writing">
+				<div class="mirror" aria-hidden="true"></div>
+				<textarea aria-label="write up to 160 characters" maxlength="160" placeholder="type here"
+					rows="1" autocomplete="off" autocapitalize="off" spellcheck="false">what are
+you doing?</textarea>
+			</div>
+		</div>
+		<div class="controls">
+			<span class="byline">
+				by <button type="button" class="signature" title="next font"></button>
+				<button type="button" class="others" popovertarget="font-count" title="choose how many fonts"></button>
+			</span>
+			<div id="font-count" popover role="group" aria-label="number of fonts">
+				<div class="sizes">
+					{[3, 5, 10, 20, 40, 80].map(n => <button type="button" value={n}>{n}</button>)}
+					<button type="button" value="all">all</button>
+				</div>
+				<div class="mix">
+					<button type="button" class="shuffle">shuffle ↻</button>
+					<span class="total"></span>
+				</div>
+			</div>
+			<div class="actions">
+				<button type="button" class="access" hidden>use my fonts</button>
+				<button type="button" class="save" disabled>save png ↓</button>
+				<output class="remaining" aria-label="characters remaining"></output>
+			</div>
+			<div class="caption">
+				<span role="status"></span>
+				<a href="https://developer.mozilla.org/en-US/docs/Web/API/Local_Font_Access_API">local font access api ↗</a>
+			</div>
+		</div>
+	</div>
+	<noscript>this piece needs javascript.</noscript>
+</section>
+
+<style>
+	/* The surface is the post: 4:5, never taller than the screen, with a
+	   hairline to show where it ends. */
+	.portrait .demo-grid { grid-template-columns: min(62%, 78svh * 4 / 5) minmax(0, 1fr); }
+	.surface {
+		position: relative;
+		display: grid;
+		align-items: center;
+		aspect-ratio: 4 / 5;
+		padding: 8%;
+		outline: 1px solid var(--rule);
+		cursor: text;
+	}
+
+	.writing {
+		position: relative;
+		min-width: 0;
+	}
+
+	.mirror, textarea {
+		display: block;
+		width: 100%;
+		margin: 0;
+		padding: .28em .22em;
+		border: 0;
+		background: transparent;
+		font: 400 1em/1.16 var(--sans);
+		font-kerning: none;
+		font-variant-ligatures: none;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		text-align: center;
+	}
+
+	.mirror { visibility: hidden; }
+
+	textarea, .portrait canvas {
+		position: absolute;
+		inset: 0;
+		height: 100%;
+	}
+
+	textarea {
+		resize: none;
+		outline: none;
+		overflow: hidden;
+		color: transparent;
+		caret-color: var(--ink);
+	}
+
+	textarea::selection {
+		background: color-mix(in srgb, var(--accent) 18%, transparent);
+		color: transparent;
+	}
+
+	textarea::placeholder { color: var(--muted); }
+	.portrait canvas { pointer-events: none; }
+
+	.actions, .caption {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+		font: 12px/1.5 var(--mono);
+	}
+
+	[role="status"] { color: var(--muted); }
+	.remaining { margin-left: auto; }
+	.caption { justify-content: space-between; }
+
+	@media (max-width: 720px) {
+		.portrait .demo-grid { grid-template-columns: 1fr; }
+		.surface { width: min(100%, 78svh * 4 / 5); margin-inline: auto; }
+	}
+
+	.portrait .access {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.portrait .signature {
+		border: 0;
+		padding: 0 2px;
+		font-size: 24px;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+
+	.portrait .others, .portrait .shuffle {
+		border: 0;
+		padding: 6px 2px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.portrait .others { margin-left: .5em; }
+
+	#font-count {
+		max-width: calc(100vw - 24px);
+		padding: 8px;
+		color: var(--ink);
+		background: var(--paper);
+		border: 1px solid;
+	}
+
+	@supports (position-area: bottom) {
+		#font-count {
+			inset: auto;
+			margin: 4px 0;
+			position-area: bottom;
+			position-try-fallbacks: flip-block;
+		}
+	}
+
+	.sizes, .mix {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 2px;
+	}
+
+	.sizes button {
+		border: 0;
+		min-width: 32px;
+		padding: 8px;
+	}
+
+	.sizes button[aria-pressed="true"] {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.mix { margin-top: 6px; gap: 14px; }
+
+	button:disabled {
+		opacity: .45;
+		pointer-events: none;
+	}
+</style>
+
+<script>
+	import { localFamilies, queryLocalFonts, sampleFonts, typeCase } from '../lib/portrait';
+	import { POST_HEIGHT, POST_WIDTH, postCanvas, saveCanvas, saveLabel } from '../lib/save';
+
+	const demo = document.querySelector<HTMLElement>('.portrait')!;
+	const surface = demo.querySelector<HTMLElement>('.surface')!;
+	const writing = demo.querySelector<HTMLElement>('.writing')!;
+	const mirror = demo.querySelector<HTMLElement>('.mirror')!;
+	const input = demo.querySelector('textarea')!;
+	const access = demo.querySelector<HTMLButtonElement>('.access')!;
+	const save = demo.querySelector<HTMLButtonElement>('.save')!;
+	const remaining = demo.querySelector<HTMLElement>('.remaining')!;
+	const status = demo.querySelector<HTMLElement>('[role=status]')!;
+	const signature = demo.querySelector<HTMLButtonElement>('.signature')!;
+	const others = demo.querySelector<HTMLButtonElement>('.others')!;
+	const sizes = demo.querySelectorAll<HTMLButtonElement>('.sizes button');
+	const shuffle = demo.querySelector<HTMLButtonElement>('.shuffle')!;
+	const canvas = demo.querySelector('canvas')!;
+	const ctx = canvas.getContext('2d')!;
+	const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+	const root = document.documentElement;
+	// Each source keeps its own selection when switching back and forth.
+	const sample = { fonts: sampleFonts, count: sampleFonts.length, author: 0 };
+	let installed: typeof sample | undefined;
+	let source = sample;
+	let families: typeof sampleFonts;
+	let glyph: ReturnType<typeof typeCase>;
+	let em = 0;
+	let revision = 0;
+
+	function sign(next = false) {
+		if (next) source.author = (source.author + 1) % families.length;
+		const font = families[source.author];
+		signature.style.fontFamily = font.name;
+		signature.style.fontStyle = font.style === 'italic' ? 'italic' : '';
+		signature.style.fontWeight = font.style === 'bold' ? 'bold' : '';
+		signature.textContent = font.family;
+	}
+
+	// Each size takes a prefix of one shuffled list, so adding fonts keeps
+	// the existing ones. Leave the signature in place on subsequent shuffles.
+	function randomize(fonts: typeof sampleFonts, first = 0) {
+		for (let i = fonts.length - 1; i > first; i--) {
+			const j = first + Math.floor(Math.random() * (i - first + 1));
+			[fonts[i], fonts[j]] = [fonts[j], fonts[i]];
+		}
+	}
+
+	function choose(n: number, remix = false) {
+		const { fonts, author } = source;
+		if (remix || author >= n) {
+			[fonts[0], fonts[author]] = [fonts[author], fonts[0]];
+			source.author = 0;
+		}
+		if (remix) randomize(fonts, 1);
+		families = fonts.slice(0, n);
+		const count = families.length;
+		source.count = count;
+		others.hidden = count < 2;
+		others.textContent = `and ${count - 1} ${count === 2 ? 'other' : 'others'}`;
+		for (const button of sizes) {
+			const all = button.value === 'all';
+			button.hidden = !all && Number(button.value) >= fonts.length;
+			button.setAttribute('aria-pressed', String(!button.hidden && count === (all ? fonts.length : Number(button.value))));
+		}
+		demo.querySelector('.total')!.textContent = source === sample ? `${fonts.length} samples` : `${fonts.length} families`;
+		shuffle.disabled = count === fonts.length;
+		sign();
+		redraw();
+	}
+
+	// Use the browser's own word wrapping for the artwork and the native caret.
+	// Find the largest size that keeps the message inside the page's margins.
+	function fit(text: string) {
+		mirror.textContent = text + (!text || text.endsWith('\n') ? '\u200b' : '');
+		const { paddingTop, paddingBottom } = getComputedStyle(surface);
+		const maxHeight = surface.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+		let low = 8, high = text ? Math.ceil(maxHeight) : 72;
+		while (low < high) {
+			const mid = Math.ceil((low + high) / 2);
+			writing.style.fontSize = mid + 'px';
+			if (mirror.offsetHeight > maxHeight) high = mid - 1;
+			else low = mid;
+		}
+		writing.style.fontSize = low + 'px';
+		return low;
+	}
+
+	async function update() {
+		const current = ++revision;
+		const text = input.value;
+		remaining.textContent = String(input.maxLength - text.length);
+		save.disabled = true;
+		const size = fit(text);
+		// The canvas covers the whole page, margins included, so it is the
+		// post itself: at least post size, or the screen's pixels if finer.
+		const bounds = surface.getBoundingClientRect();
+		const ratio = Math.max(devicePixelRatio, POST_WIDTH / bounds.width);
+		const pixels = size * ratio;
+		const resolution = pixels > 400 ? 576 : pixels > 152 ? 288 : 144;
+		if (resolution !== em) {
+			em = resolution;
+			glyph = typeCase(families, em, root.dataset.theme === 'dark');
+		}
+		canvas.width = Math.round(bounds.width * ratio);
+		canvas.height = Math.round(canvas.width * POST_HEIGHT / POST_WIDTH);
+		ctx.scale(ratio, ratio);
+		ctx.font = `${size}px ${getComputedStyle(mirror).fontFamily}`;
+		const metrics = ctx.measureText('M');
+		const baseline = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+		const k = size / em;
+		const range = document.createRange();
+		const node = mirror.firstChild!;
+		let start = performance.now();
+		for (const { index, segment } of segments.segment(text)) {
+			if (!segment.trim()) continue;
+			range.setStart(node, index);
+			range.setEnd(node, index + segment.length);
+			const rect = range.getBoundingClientRect();
+			const x = rect.left - bounds.left + rect.width / 2;
+			const y = rect.top - bounds.top + rect.height / 2 + baseline;
+			const stamp = glyph(segment, rect.width / k);
+			ctx.drawImage(stamp, x - stamp.width * k / 2, y - size, stamp.width * k, stamp.height * k);
+			if (performance.now() - start > 12) {
+				await new Promise(requestAnimationFrame);
+				if (current !== revision) return;
+				start = performance.now();
+			}
+		}
+		save.disabled = !text.trim();
+	}
+
+	function redraw() {
+		em = 0;
+		update();
+	}
+
+	const note = queryLocalFonts ? 'fonts stay on this device' : 'sample fonts';
+	status.textContent = note;
+	access.hidden = !queryLocalFonts;
+	access.addEventListener('click', async () => {
+		if (!queryLocalFonts) return;
+		if (!installed) {
+			access.disabled = true;
+			status.textContent = 'waiting for font access…';
+			try {
+				const faces = await queryLocalFonts();
+				status.textContent = 'loading fonts…';
+				const fonts = await localFamilies(faces);
+				if (!fonts.length) {
+					status.textContent = 'no local fonts available. using samples.';
+					return;
+				}
+				randomize(fonts);
+				installed = { fonts, count: fonts.length, author: 0 };
+			} catch {
+				status.textContent = 'font access unavailable. using samples.';
+				return;
+			} finally {
+				access.disabled = false;
+			}
+		}
+		source = source === sample ? installed : sample;
+		access.textContent = source === sample ? 'use my fonts' : 'show sample';
+		status.textContent = note;
+		choose(source.count);
+	});
+
+	for (const button of sizes) {
+		button.addEventListener('click', () => choose(button.value === 'all' ? source.fonts.length : Number(button.value)));
+	}
+	shuffle.addEventListener('click', () => choose(source.count, true));
+	signature.addEventListener('click', () => sign(true));
+	input.addEventListener('focus', () => input.select(), { once: true });
+	surface.addEventListener('click', event => {
+		if (event.target === input) return;
+		input.focus();
+	});
+	input.addEventListener('input', update);
+	input.addEventListener('input', () => sign(true));
+	save.textContent = saveLabel;
+	save.addEventListener('click', () => {
+		const post = postCanvas();
+		post.drawImage(canvas, 0, 0, POST_WIDTH, POST_HEIGHT);
+		saveCanvas(post.canvas, 'self-portrait');
+	});
+
+	randomize(sample.fonts, 1);
+	choose(sample.count);
+	new MutationObserver(redraw).observe(root, { attributeFilter: ['data-theme'] });
+	let width = surface.clientWidth;
+	new ResizeObserver(([entry]) => {
+		if (width === entry.contentRect.width) return;
+		width = entry.contentRect.width;
+		requestAnimationFrame(update);
+	}).observe(surface);
+	document.fonts.ready.then(redraw);
+</script>
